@@ -3060,6 +3060,10 @@ echo "$out"
   property bool resumeWake: false
   // A wake that came while the blank was still running, held until it is done.
   property bool wakeAfterBlank: false
+  // Outputs the compositor still reported powered off a moment after the last
+  // wake. Empty when every panel came back; a name here tells a panel or
+  // driver that missed the wake apart from a lock that never asked (#87).
+  property var darkAfterWake: []
 
   // With `misc:session_lock_xray` the compositor keeps drawing the desktop
   // under the lock surface, so the unlock fades straight into it and the
@@ -4515,11 +4519,38 @@ echo "$out"
     id: wakeProcess
     command: Bounded.run(["bash", "-c", "rm -f \"$1/display-off\"; omarchy-system-wake", "bash", root.blankMarkerDir], { deadline: 30 })
     onExited: {
+      wakeCheckTimer.restart()
       var grace = root.resumeWake ? 0 : root.wakeInputGrace
       root.resumeWake = false
       if (!root.inputBlocked || root.screenBlanked) return
       inputUnblockTimer.interval = grace
       inputUnblockTimer.restart()
+    }
+  }
+
+  // A panel that stays black after a wake is either the panel or driver not
+  // coming back from DPMS, or the wake helper leaving it off (#87). A second
+  // after the wake, read what the compositor thinks and log any output still
+  // dark, so the journal says which one it was.
+  Timer {
+    id: wakeCheckTimer
+    interval: 1000
+    repeat: false
+    onTriggered: if (!root.screenBlanked && !wakeCheckProc.running) wakeCheckProc.running = true
+  }
+
+  Process {
+    id: wakeCheckProc
+    command: Bounded.run(["hyprctl", "monitors", "-j"], { deadline: 10, cap: 65536 })
+    stdout: StdioCollector {
+      id: wakeCheckOut
+      waitForEnd: true
+      onStreamFinished: {
+        if (root.screenBlanked) return
+        var dark = DisplayPower.darkOutputs(wakeCheckOut.text)
+        root.darkAfterWake = dark
+        if (dark.length > 0) root.logEvent("wake: still dark: " + dark.join(", "))
+      }
     }
   }
 
@@ -5007,6 +5038,7 @@ echo "$out"
         shadowedBy: root.shadowingDirs,
         rivalLockPlugins: root.rivalLockPlugins,
         wakeGraceMs: root.wakeInputGrace,
+        darkAfterWake: root.darkAfterWake,
         faceStart: root.faceStart,
         powerActions: root.powerActions,
         mediaControls: root.mediaControls,

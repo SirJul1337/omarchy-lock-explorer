@@ -378,6 +378,10 @@ only the keys pressed before the wake ran, which suits a panel that lights up in
 anyone who types their password into a dark screen. `omarchy-shell lock status` reports the
 current state as `inputBlocked` and the setting as `wakeGraceMs`.
 
+A second after each wake the lock asks Hyprland which outputs are still powered off. Any it
+finds are listed as `darkAfterWake` in `omarchy-shell lock status` and logged as
+`wake: still dark: <outputs>`, so a panel that stays black after a wake shows up in the journal.
+
 The Settings tab also has a "Power buttons" row, off by default. On, the lock screen carries
 sleep, restart and shut down in the bottom right corner, each asking a second time before it
 happens — handy on a machine that otherwise can only be powered off by holding the button,

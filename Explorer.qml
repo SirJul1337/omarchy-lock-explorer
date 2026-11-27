@@ -3713,7 +3713,8 @@ Item {
                         Image {
                           id: editorLockPreview
                           anchors.fill: parent; anchors.margins: 1
-                          source: "file://" + Quickshell.env("HOME") + "/.local/state/omarchy/lock-explorer-boot-previews/custom-" + root.bootEditing + "-lock-" + root.bootCurrentTheme + ".png?v=" + root.bootPreviewsVersion
+                          // No design open: no file to ask for (#95)
+                          source: root.bootEditing.length === 0 ? "" : "file://" + Quickshell.env("HOME") + "/.local/state/omarchy/lock-explorer-boot-previews/custom-" + root.bootEditing + "-lock-" + root.bootCurrentTheme + ".png?v=" + root.bootPreviewsVersion
                           fillMode: Image.PreserveAspectCrop
                           asynchronous: true
                           cache: false
@@ -3774,7 +3775,7 @@ Item {
                         Image {
                           id: editorBootPreview
                           anchors.fill: parent; anchors.margins: 1
-                          source: root.bootCardPreview("custom:" + root.bootEditing)
+                          source: root.bootEditing.length === 0 ? "" : root.bootCardPreview("custom:" + root.bootEditing)
                           fillMode: Image.PreserveAspectCrop
                           asynchronous: true
                           cache: false

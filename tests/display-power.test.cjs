@@ -26,3 +26,32 @@ test("disconnect restores policy and reconnect suppresses it again", () => {
   assert.equal(keepDisplaysOn(enabled, id, [{name: "eDP-1"}]), false);
   assert.equal(keepDisplaysOn(enabled, id, hdmi), true);
 });
+
+// After a wake the lock reads `hyprctl monitors -j` and logs any output still
+// powered off, so a black panel can be told apart from a lock that never woke
+// it (#87).
+const { darkOutputs } = require("../DisplayPower.js");
+const monitors = (list) => JSON.stringify(list);
+const darkCases = [
+  ["every output lit", monitors([{name: "eDP-1", dpmsStatus: true}, {name: "HDMI-A-1", dpmsStatus: true}]), []],
+  ["internal panel left dark", monitors([{name: "eDP-1", dpmsStatus: false}, {name: "HDMI-A-1", dpmsStatus: true}]), ["eDP-1"]],
+  ["both dark", monitors([{name: "eDP-1", dpmsStatus: false}, {name: "HDMI-A-1", dpmsStatus: false}]), ["eDP-1", "HDMI-A-1"]],
+  ["a disabled output is not dark", monitors([{name: "eDP-1", disabled: true, dpmsStatus: false}]), []],
+  ["missing status is not dark", monitors([{name: "eDP-1"}]), []],
+  ["odd names are dropped", monitors([{name: "eDP-1\nfake", dpmsStatus: false}, {name: "", dpmsStatus: false}]), []],
+  ["not JSON", "hyprctl: error", []],
+  ["not a list", monitors({name: "eDP-1", dpmsStatus: false}), []],
+  ["empty", "", []],
+];
+for (const [name, text, expected] of darkCases) {
+  test(`dark outputs: ${name}`, () => assert.deepEqual(darkOutputs(text), expected));
+}
+
+test("the wake checks for outputs it left dark", () => {
+  const fs = require("node:fs");
+  const svc = fs.readFileSync(require("node:path").join(__dirname, "..", "Service.qml"), "utf8");
+  assert.match(svc, /id: wakeProcess[\s\S]{0,300}?onExited: \{\s*wakeCheckTimer\.restart\(\)/);
+  assert.match(svc, /id: wakeCheckProc\s*command: Bounded\.run\(\["hyprctl", "monitors", "-j"\], \{ deadline: \d+, cap: \d+ \}\)/);
+  assert.match(svc, /DisplayPower\.darkOutputs\(wakeCheckOut\.text\)/);
+  assert.match(svc, /darkAfterWake: root\.darkAfterWake/);
+});

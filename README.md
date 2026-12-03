@@ -462,7 +462,9 @@ into the addon at apply time, so re-apply after switching Omarchy theme (the exp
 this automatically). If a generated theme ever misbehaves the boot itself is fine -- Plymouth
 falls back to a plain text prompt -- "Untouched" deletes the addon and the stock screen is back.
 Snapshot boot entries never see the addon, so rollbacks always show the stock theme. Systems
-that don't boot Omarchy's UKI keep the old bake-and-rebuild path automatically.
+that don't boot Omarchy's UKI keep the old bake-and-rebuild path automatically. The boot screen
+stays when the plugin is removed with `omarchy plugin remove` alone; [Remove](#remove) has the
+script that takes it out first.
 
 The twins are honest ports, not screenshots: Terminal keeps the blinking cursor, the bullets and
 a caps lock warning, Rain keeps the falling glyphs, animated live by plymouth. Clocks and live
@@ -598,6 +600,17 @@ values are on the base as `hasAvatar` and `avatarUrl` if you want to draw it you
 ## Remove
 
 ```sh
+bash ~/.config/omarchy/plugins/io.github.sirjul1337.lock-explorer/extras/remove.sh
+```
+
+Use this rather than `omarchy plugin remove` on its own. A boot screen you applied lives outside
+the plugin's folder (an addon on the EFI partition, a Plymouth theme, a small systemd drop-in and
+the Limine colors), and once the plugin is gone nothing is left that can take it back out. The
+script first restores the stock boot screen (one password prompt), then removes the launcher,
+the Omarchy menu entry, the bar icon, the security-key PAM file if `extras/setup-fido2.sh` wrote
+one, and the plugin's saved previews and snapshots. Then it runs
+
+```sh
 omarchy plugin remove --yes io.github.sirjul1337.lock-explorer
 omarchy plugin enable omarchy.lock
 ```
@@ -607,13 +620,15 @@ and after disabling or removing the plugin it can leave it off -- it says "Resto
 and still nothing answers `omarchy-shell lock`, so nothing locks the screen. `omarchy plugin
 enable omarchy.lock` brings the built-in one back; the same goes for `omarchy plugin disable`.
 
+Already removed it with `omarchy plugin remove` and the boot screen is still there? Move the
+backup described below out of the plugins folder, install the plugin again and run the script
+above: it finds the boot screen and takes it out.
+
 `omarchy plugin remove` keeps a backup of the plugin as `.io.github.sirjul1337.lock-explorer.bak.*`
 inside `~/.config/omarchy/plugins/`. Delete it or move it elsewhere before installing the plugin
 again, or the shell may load the old copy instead of the new one. Your own designs in
-`~/.config/omarchy/lock-designs/` are left alone, delete that folder if you want them gone.
-The optional launcher entry from `extras/install.sh` can be removed with
-`rm ~/.local/share/applications/lock-screen-explorer.desktop ~/.local/share/icons/hicolor/scalable/apps/lock-screen-explorer.svg`
-and by deleting the `style.lockscreen` line from `~/.config/omarchy/extensions/omarchy-menu.jsonc`.
+`~/.config/omarchy/lock-designs/`, `boot-designs/` and `lock-videos/` are left alone, delete
+those folders if you want them gone.
 
 ## Troubleshooting
 

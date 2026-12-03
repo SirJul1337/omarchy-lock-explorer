@@ -153,6 +153,11 @@ is there. Off keeps the setting with your other lock screen settings and sends t
 screen back to the password. Your PAM setup and your enrolled key are left alone, so the key
 still works for sudo, polkit and anything else that uses it.
 
+With the key on, two more rows appear, both off by default. "Lock when no key is left" locks the
+screen when the last FIDO2 device is unplugged. The lock sees whether a key is attached, not which
+one, so with two keys plugged in, pulling one does nothing until the other goes too. "Wake when
+the key is inserted" lights a dark lock screen when a key goes in, ready for a touch.
+
 The key gets its own PAM service on purpose. A `pam_u2f.so` line in `omarchy-lock-password` would
 send every mistyped password to the key as a PIN attempt, and a key locks itself out after eight
 of those. So the password field is inert while pam_u2f is actually waiting for a touch, and

@@ -4427,6 +4427,8 @@ echo "$out"
 
       // Only a probe a hidraw event asked for can lock: a settings refresh
       // that happens to find no key is not somebody walking away with it.
+      // The probe sees whether any FIDO2 device is attached, not which one,
+      // so this locks when the last key leaves; the setting says so.
       if (keyEvent && !root.lockRequested && root.lockOnKeyRemoval
           && wasPresent && !root.fido2TokenPresent) {
         if (root.passwordPamConfigured && !root.lockRequested) {

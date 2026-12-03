@@ -456,6 +456,16 @@ Item {
   readonly property bool configuredWakeOnKeyInsert: pluginFlag("wakeOnKeyInsert")
   readonly property bool wakeOnKeyInsert: wakeOnKeyInsertOverride >= 0 ? wakeOnKeyInsertOverride === 1 : configuredWakeOnKeyInsert
 
+  // Off by default. On, the lock follows logind the way GNOME and KDE do:
+  // `loginctl lock-session` and `unlock-session` lock and unlock it, and
+  // LockedHint says when it is up. Devices that work through logind (the
+  // immurok fingerprint key, for one) lock and unlock it then. Unlock-session
+  // is open to the user's own processes and to whoever polkit lets in, which
+  // is why it is opt-in. Saved on the plugin entry as `followLogind`, only when on.
+  property int followLogindOverride: -1
+  readonly property bool configuredFollowLogind: pluginFlag("followLogind")
+  readonly property bool followLogind: followLogindOverride >= 0 ? followLogindOverride === 1 : configuredFollowLogind
+
   // On by default: the reader keeps listening behind a dark panel, so a touch
   // unlocks it. Off rests the reader until the panel wakes, for readers that
   // reset on every claim. Saved on the plugin entry as `fingerprintDarkOff`,
@@ -481,6 +491,7 @@ Item {
     if (name === "lockOnKeyRemoval") lockOnKeyRemovalOverride = on ? 1 : 0
     else if (name === "wakeOnKeyInsert") wakeOnKeyInsertOverride = on ? 1 : 0
     else if (name === "fingerprintDarkOff") fingerprintDarkOffOverride = on ? 1 : 0
+    else if (name === "followLogind") followLogindOverride = on ? 1 : 0
     else return false
     if (shell && typeof shell.updateEntryInline === "function") {
       var current = pluginEntry()
@@ -494,6 +505,7 @@ Item {
 
   function setLockOnKeyRemoval(value) { return setPluginFlag("lockOnKeyRemoval", value) }
   function setWakeOnKeyInsert(value) { return setPluginFlag("wakeOnKeyInsert", value) }
+  function setFollowLogind(value) { return setPluginFlag("followLogind", value) }
 
   function setFingerprintInDark(value) {
     var on = value === true || value === "true" || value === 1 || value === "1" || value === "on"
@@ -2992,7 +3004,7 @@ echo "$out"
   property bool clipUnlocking: false
   property bool unlockPlayback: false
   // Set only by finishUnlock, which only a successful password, fingerprint,
-  // face or security-key check reaches; releaseLock drops the session lock
+  // face or security-key check reaches, or logind's Unlock with followLogind on; releaseLock drops the session lock
   // for nothing else. A design says when its unlock clip is done, and a user
   // design is arbitrary QML: its word must never be enough on its own.
   property bool unlockAuthorized: false
@@ -4188,6 +4200,53 @@ echo "$out"
     onTriggered: root.refreshFido2Status()
   }
 
+  // followLogind: logind's Lock and Unlock for this session, from loginctl or
+  // a device daemon such as immurok's. gdbus monitor subscribes to signals
+  // only, so it needs no rights beyond the user's own.
+  Process {
+    id: logindWatch
+    running: root.followLogind
+    command: Bounded.run(["bash", "-c", "p=$(busctl --system call org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager GetSession s auto | cut -d'\"' -f2) && [[ $p == /* ]] && exec gdbus monitor --system --dest org.freedesktop.login1 --object-path \"$p\""], { deadline: 0, line: 4096 })
+    stdout: SplitParser {
+      onRead: function(line) {
+        var text = String(line)
+        if (text.indexOf(".Session.Lock (") >= 0) {
+          if (root.lockRequested) return
+          root.logEvent("logind-lock")
+          root.beginLock()
+        } else if (text.indexOf(".Session.Unlock (") >= 0) {
+          if (!root.lockRequested) return
+          root.logEvent("logind-unlock")
+          root.finishUnlock()
+        }
+      }
+    }
+  }
+
+  // LockedHint is what tells logind (and anything watching it) that the
+  // screen is locked; immurok only answers a touch with unlock-session while
+  // it says so. Turning followLogind off clears a hint it left set.
+  readonly property bool logindLocked: followLogind && lockRequested
+  property int logindHintSent: -1
+  onLogindLockedChanged: syncLogindHint()
+  onFollowLogindChanged: syncLogindHint()
+
+  function syncLogindHint() {
+    var want = logindLocked ? 1 : 0
+    if (logindHint.running || logindHintSent === want) return
+    if (!followLogind && logindHintSent < 0) return
+    logindHintSent = want
+    logindHint.running = true
+  }
+
+  Process {
+    id: logindHint
+    command: Bounded.run(["busctl", "--system", "call", "org.freedesktop.login1", "/org/freedesktop/login1/session/auto",
+      "org.freedesktop.login1.Session", "SetLockedHint", "b", root.logindHintSent === 1 ? "true" : "false"], { deadline: 10, cap: 4096 })
+    // A change that came in while this call ran goes out next.
+    onExited: root.syncLogindHint()
+  }
+
   // Lock-on-removal, while unlocked. Wake-on-insert rides on
   // fido2HotplugWatch, which already runs for the whole lock, so the two never
   // run side by side. Any hidraw device comes and goes here -- a mouse
@@ -4715,6 +4774,7 @@ echo "$out"
       readonly property bool tourSeen: root.tourSeen
       readonly property bool lockOnKeyRemoval: root.lockOnKeyRemoval
       readonly property bool wakeOnKeyInsert: root.wakeOnKeyInsert
+      readonly property bool followLogind: root.followLogind
       readonly property bool fingerprintInDark: root.fingerprintInDark
       readonly property var favorites: root.favorites
       readonly property bool showLayoutBadge: root.showLayoutBadge
@@ -4819,6 +4879,7 @@ echo "$out"
       function setTourSeen(value) { return root.setTourSeen(value) }
       function setLockOnKeyRemoval(value) { return root.setLockOnKeyRemoval(value) }
       function setWakeOnKeyInsert(value) { return root.setWakeOnKeyInsert(value) }
+      function setFollowLogind(value) { return root.setFollowLogind(value) }
       function setFingerprintInDark(value) { return root.setFingerprintInDark(value) }
       function toggleFavorite(id) { return root.toggleFavorite(id) }
       function setFieldItem(name, show) { return root.setFieldItem(name, show) }
@@ -5169,6 +5230,14 @@ echo "$out"
 
     function setWakeOnKeyInsert(value: string): string {
       return root.setWakeOnKeyInsert(value) ? "ok" : "invalid-value"
+    }
+
+    function followLogind(): string {
+      return root.followLogind ? "on" : "off"
+    }
+
+    function setFollowLogind(value: string): string {
+      return root.setFollowLogind(value) ? "ok" : "invalid-value"
     }
 
     function fingerprintInDark(): string {

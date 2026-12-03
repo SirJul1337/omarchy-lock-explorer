@@ -2679,8 +2679,8 @@ Item {
                 SettingRow {
                   explorer: root
                   visible: root.fido2Installed && root.fido2Enabled
-                  label: root.tr("Lock when the key is removed")
-                  help: root.tr("Removing the security key locks the screen.")
+                  label: root.tr("Lock when no key is left")
+                  help: root.tr("Locks the screen once the last security key is unplugged. While another key is still in, nothing happens.")
                   options: root.onOffOptions
                   current: root.lockOnKeyRemoval ? "on" : "off"
                   onPicked: function(id) { root.setLockOnKeyRemoval(id === "on") }

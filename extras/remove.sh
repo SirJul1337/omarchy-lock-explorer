@@ -70,7 +70,7 @@ main() {
   # goes; without this nothing answers `omarchy-shell lock`.
   omarchy plugin enable omarchy.lock
   echo "Done. Omarchy's own lock screen is back. The backup omarchy plugin remove keeps,"
-  echo "~/.config/omarchy/plugins/.$plugin_id.bak.*, can be deleted."
+  echo "$HOME/.config/omarchy/plugins/.$plugin_id.bak.*, can be deleted."
   exit 0
 }
 

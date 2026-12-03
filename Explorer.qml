@@ -402,6 +402,7 @@ Item {
   readonly property bool awayReport: !service || service.awayReport !== false
   readonly property bool lockOnKeyRemoval: service && service.lockOnKeyRemoval === true
   readonly property bool wakeOnKeyInsert: service && service.wakeOnKeyInsert === true
+  readonly property bool followLogind: service && service.followLogind === true
   readonly property bool fingerprintInDark: !service || service.fingerprintInDark !== false
   readonly property string wallpaperBlur: service && service.wallpaperBlur !== undefined ? String(service.wallpaperBlur) : "design"
   readonly property string wallpaperDim: service && service.wallpaperDim !== undefined ? String(service.wallpaperDim) : "design"
@@ -1381,6 +1382,11 @@ Item {
   function setWakeOnKeyInsert(on) {
     if (!root.service || typeof root.service.setWakeOnKeyInsert !== "function") return
     root.service.setWakeOnKeyInsert(on)
+  }
+
+  function setFollowLogind(on) {
+    if (!root.service || typeof root.service.setFollowLogind !== "function") return
+    root.service.setFollowLogind(on)
   }
 
   function setFingerprintInDark(on) {
@@ -2742,6 +2748,17 @@ Item {
                   options: root.onOffOptions
                   current: root.wakeOnKeyInsert ? "on" : "off"
                   onPicked: function(id) { root.setWakeOnKeyInsert(id === "on") }
+                }
+
+                // Off by default: loginctl unlock-session is open to any of
+                // the user's processes once this is on.
+                SettingRow {
+                  explorer: root
+                  label: root.tr("Follow logind")
+                  help: root.tr("loginctl lock-session and unlock-session lock and unlock the screen, and so do devices that use them, such as a fingerprint key.")
+                  options: root.onOffOptions
+                  current: root.followLogind ? "on" : "off"
+                  onPicked: function(id) { root.setFollowLogind(id === "on") }
                 }
 
                 // Mistakes on your own way in are left out.

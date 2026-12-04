@@ -113,9 +113,10 @@ the user — Greeting Card, Split, Dock, Poster, Sheet, Island and Profile — u
 to your initial when there is none.
 
 With a fingerprint reader enrolled the lock screen listens for it as soon as it comes up, and
-with face unlock set up (`pam_facelock`, the `omarchy-lock-face` PAM config with a model
-enrolled) pressing Enter on an empty password field starts a face check, the same as the stock
-lock. The password field shows an icon for each one that is available.
+with face unlock set up (the `omarchy-lock-face` PAM config loading `pam_facelock` with a model
+enrolled, or `pam_glance` with a Glance enrollment) pressing Enter on an empty password field
+starts a face check, the same as the stock lock. The password field shows an icon for each one
+that is available.
 
 **When the camera looks** is yours to set, under *Face unlock starts* in Settings:
 

@@ -12,6 +12,13 @@
 # screen applied before removal stayed for good (issue #96). This runs it
 # first, then the opt-ins' own --remove, then removes the plugin.
 #
+# Before any of that it hands the lock over to Omarchy's own lock screen and
+# checks that the built-in one is what answers `omarchy-shell lock`. Omarchy
+# only switches its lock back on by itself when the config remembers to
+# (cloneSourceRestores, which older configs lack), so the plugin is never
+# deleted while it is the only thing that can lock the screen. If the handover
+# does not take, the plugin's lock is switched back on and nothing is removed.
+#
 # Your own designs (~/.config/omarchy/lock-designs, boot-designs and
 # lock-videos) are left alone.
 set -euo pipefail
@@ -21,9 +28,50 @@ here=$(cd "$(dirname "$0")" && pwd)
 plugin_dir=$(dirname "$here")
 state_dir=$HOME/.local/state/omarchy
 
+plugin_enabled() {
+  omarchy-shell shell listPlugins 2>/dev/null |
+    jq -e --arg id "$1" 'any(.[]; .id == $id and .enabled == true)' >/dev/null 2>&1
+}
+
+# The built-in lock and this plugin share the `lock` IPC target. Only the
+# plugin's status carries a design, so this tells which of them answers.
+builtin_lock_answers() {
+  local status
+  status=$(omarchy-shell lock status 2>/dev/null) || return 1
+  jq -e 'type == "object" and has("passwordPam") and (has("design") | not)' <<<"$status" >/dev/null 2>&1
+}
+
+builtin_lock_active() {
+  plugin_enabled omarchy.lock && ! plugin_enabled "$plugin_id" && builtin_lock_answers
+}
+
+# Switch Omarchy's own lock screen on, which takes this plugin's place, and wait
+# for the shell to load it.
+hand_over_lock() {
+  local _
+  omarchy plugin enable omarchy.lock >/dev/null 2>&1 || true
+  for _ in $(seq 1 20); do
+    builtin_lock_active && return 0
+    sleep 0.5
+  done
+  return 1
+}
+
 # Everything below runs from inside this function: removing the plugin
 # removes this file, and bash reads a script as it goes.
 main() {
+  echo "Switching to Omarchy's own lock screen..."
+  if ! hand_over_lock; then
+    omarchy plugin enable "$plugin_id" >/dev/null 2>&1 || true
+    echo "Omarchy's own lock screen did not take over, so nothing was removed and this plugin" >&2
+    echo "still locks the screen. Check that the shell runs (omarchy restart shell) and try again." >&2
+    exit 1
+  fi
+  echo "Omarchy's own lock screen is on"
+  # From here on the built-in lock is the one in use. If a step below fails the
+  # plugin stays installed but switched off, and running this again finishes.
+  trap 'echo "Stopped before the plugin was removed. Omarchy'"'"'s own lock screen is on; run this again to finish." >&2' ERR
+
   # The boot screen. The state file says what the explorer last applied; the
   # theme copy and the drop-in are readable from here and catch a boot screen
   # the state file no longer knows about. The addons on the ESP are not: /boot
@@ -37,7 +85,7 @@ main() {
      [[ -e /etc/systemd/system/plymouth-quit.service.d/omarchy-lock-explorer.conf ]]; then
     echo "Restoring the stock boot screen (asks for your password)..."
     bash "$plugin_dir/plymouth/apply.sh" stock ||
-      { echo "The boot screen was not restored, so the plugin stays installed. Run this again to retry." >&2; exit 1; }
+      { echo "The boot screen was not restored, so the plugin stays installed (switched off; Omarchy's own lock screen is on). Run this again to retry." >&2; exit 1; }
   else
     echo "Boot screen: already the stock one"
   fi
@@ -65,11 +113,20 @@ main() {
     "$state_dir/lock-explorer-clip-wallpapers" "$state_dir/lock-explorer-snapshots"
   echo "removed the plugin's saved previews and snapshots"
 
-  omarchy plugin remove --yes "$plugin_id"
-  # Omarchy can leave its own lock screen switched off after a lock plugin
-  # goes; without this nothing answers `omarchy-shell lock`.
-  omarchy plugin enable omarchy.lock
-  echo "Done. Omarchy's own lock screen is back. The backup omarchy plugin remove keeps,"
+  trap - ERR
+  if ! omarchy plugin remove --yes "$plugin_id"; then
+    echo "omarchy plugin remove failed, so the plugin stays installed (switched off)." >&2
+    echo "Omarchy's own lock screen is on. Run this again to retry." >&2
+    exit 1
+  fi
+  # The plugin was already switched off, so removing it should not touch the
+  # built-in lock. Check anyway, and switch it on again if it went.
+  if ! builtin_lock_active && ! hand_over_lock; then
+    echo "The plugin is removed, but Omarchy's own lock screen does not answer." >&2
+    echo "Run: omarchy plugin enable omarchy.lock && omarchy restart shell" >&2
+    exit 1
+  fi
+  echo "Done. Omarchy's own lock screen is on. The backup omarchy plugin remove keeps,"
   echo "$HOME/.config/omarchy/plugins/.$plugin_id.bak.*, can be deleted."
   exit 0
 }

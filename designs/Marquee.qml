@@ -30,9 +30,9 @@ DesignBase {
     text: lock.clock("HH:mm")
     color: lock.withAlpha(Commons.Color.lock.text, 0.92)
     font.family: Style.font.family
-    font.pixelSize: Math.round(parent.height * 0.62)
+    font.pixelSize: Math.round(Math.min(parent.height, parent.width * 9 / 16) * 0.62)
     font.weight: Font.Black
-    font.letterSpacing: -Math.round(parent.height * 0.02)
+    font.letterSpacing: -Math.round(Math.min(parent.height, parent.width * 9 / 16) * 0.02)
     // At this size Qt renders the glyphs from a distance field, and its
     // interpolated outline turns the curves (the 8, the colon, the bowls)
     // into visible polygons. The native rasterizer keeps them smooth.

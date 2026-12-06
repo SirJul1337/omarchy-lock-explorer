@@ -11,7 +11,7 @@ DesignBase {
   inputItem: input
   flashOnFail: false
 
-  readonly property int cell: Math.max(22, Math.round(height / 28))
+  readonly property int cell: Math.max(22, Math.round(Math.min(height, width * 3 / 4) / 28))
   readonly property int typed: passwordText.length
   readonly property int slots: Math.min(24, Math.max(8, typed + 1))
 
@@ -40,7 +40,7 @@ DesignBase {
       replayEffect: "synthgrid"
       columns: textColumns + 14
       rows: textRows + 6
-      pixelSize: Math.max(8, Math.round(lock.height * 0.36 / Math.max(1, textRows) / 1.3))
+      pixelSize: Math.max(8, Math.round(Math.min(lock.height, lock.width * 3 / 4) * 0.36 / Math.max(1, textRows) / 1.3))
       effectOptions: ({
         synthgrid: ["--grid-gradient-stops", Ttfx.hex(Commons.Color.lock.borderActive), Ttfx.hex(Commons.Color.muted),
                     "--text-gradient-stops", Ttfx.hex(Commons.Color.lock.borderActive), Ttfx.hex(Commons.Color.lock.text),

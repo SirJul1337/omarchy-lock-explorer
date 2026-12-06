@@ -27,7 +27,7 @@ DesignBase {
     effect: "blackhole"
     replayEffect: "blackhole"
     frameRate: 150
-    pixelSize: Math.max(14, Math.round(lock.height / 40))
+    pixelSize: Math.max(14, Math.round(Math.min(lock.height, lock.width * 3 / 4) / 40))
     columns: textColumns + 30
     rows: textRows + 14
     effectOptions: ({

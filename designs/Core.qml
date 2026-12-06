@@ -31,7 +31,7 @@ DesignBase {
     effect: "laseretch"
     replayEffect: "laseretch"
     margin: 3
-    pixelSize: Math.max(8, Math.round(lock.height * 0.66 / Math.max(1, textRows) / 1.3))
+    pixelSize: Math.max(8, Math.round(Math.min(lock.height, lock.width * 3 / 4) * 0.66 / Math.max(1, textRows) / 1.3))
     effectOptions: ({
       laseretch: ["--etch-speed", "8",
                   "--laser-gradient-stops", Ttfx.hex(Qt.lighter(Commons.Color.lock.text, 1.25)), Ttfx.hex(Commons.Color.lock.borderActive),
@@ -68,8 +68,8 @@ DesignBase {
         text: Ttfx.masked(lock, "●", 14)
         color: lock.errorState ? Commons.Color.lock.textError : Commons.Color.lock.text
         font.family: Style.font.family
-        font.pixelSize: Math.round(lock.height * 0.034)
-        font.letterSpacing: Math.round(lock.height * 0.008)
+        font.pixelSize: Math.round(Math.min(lock.height, lock.width * 3 / 4) * 0.034)
+        font.letterSpacing: Math.round(Math.min(lock.height, lock.width * 3 / 4) * 0.008)
         textFormat: Text.PlainText
       }
 

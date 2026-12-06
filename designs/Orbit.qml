@@ -28,7 +28,7 @@ DesignBase {
     effect: "orbittingvolley"
     replayEffect: "orbittingvolley"
     frameRate: 90
-    pixelSize: Math.max(14, Math.round(lock.height / 36))
+    pixelSize: Math.max(14, Math.round(Math.min(lock.height, lock.width * 3 / 4) / 36))
     columns: Math.floor(lock.width * 0.6 / Math.max(1, cellWidth))
     rows: Math.floor(lock.height * 0.62 / Math.max(1, cellHeight))
     effectOptions: ({

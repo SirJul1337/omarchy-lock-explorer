@@ -31,12 +31,15 @@ family=$(mono_font_family)
 
 fg_f=$(hex_floats "$fg"); dim_f=$(hex_floats "$dim"); bg_i=$(hex_ints "$bg"); fg_i=$(hex_ints "$fg")
 
-# Render frames at the panel's native resolution when we can see it.
+# Render frames at the panel's native resolution when we can see it: the
+# focused monitor's, as the one in use, rather than whichever Hyprland lists
+# first, which can be a side or portrait panel (#100).
 res=$(hyprctl monitors -j 2>/dev/null | python3 -c "
 import json, sys
 try:
-    m = json.load(sys.stdin)[0]
-    print(m['width'], m['height'])
+    ms = json.load(sys.stdin)
+    m = next((x for x in ms if x.get('focused')), ms[0])
+    print(int(m['width']), int(m['height']))
 except Exception:
     print('1920 1080')
 " 2>/dev/null || echo "1920 1080")

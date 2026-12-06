@@ -11,7 +11,7 @@ DesignBase {
   inputItem: field.input
   flashOnFail: false
 
-  readonly property int osdSize: Math.max(22, Math.round(lock.height / 26))
+  readonly property int osdSize: Math.max(22, Math.round(Math.min(lock.height, lock.width * 3 / 4) / 26))
   property bool rewinding: false
 
   Rectangle { anchors.fill: parent; color: lock.deepen(Commons.Color.background, 1.3) }
@@ -95,7 +95,7 @@ DesignBase {
       effect: "vhstape"
       replayEffect: "blip"
       margin: 4
-      pixelSize: Math.max(14, Math.round(lock.height / 34))
+      pixelSize: Math.max(14, Math.round(Math.min(lock.height, lock.width * 3 / 4) / 34))
       effectOptions: ({
         vhstape: ["--total-glitch-time", "200", "--final-gradient-stops", Ttfx.hex(Commons.Color.lock.text), Ttfx.hex(Commons.Color.lock.text)],
         blip: { effect: "vhstape", args: ["--total-glitch-time", "45", "--glitch-line-chance", "0.2",

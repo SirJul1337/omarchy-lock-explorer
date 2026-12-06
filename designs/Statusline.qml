@@ -12,7 +12,7 @@ DesignBase {
   inputItem: input
   flashOnFail: false
 
-  readonly property int fs: Math.max(15, Math.round(height / 44))
+  readonly property int fs: Math.max(15, Math.round(Math.min(height, width * 3 / 4) / 44))
   readonly property color barColor: Qt.lighter(Commons.Color.background, 1.35)
   readonly property color modeColor: errorState ? Commons.Color.lock.textError
     : authenticatingPassword ? Commons.Color.lock.text : Commons.Color.lock.borderActive
@@ -50,7 +50,7 @@ DesignBase {
     // screen, which keeps each frame cheap enough to paint at that rate.
     frameRate: 150
     autoPlayRate: 150
-    pixelSize: Math.max(8, Math.round(lock.height * 0.4 / Math.max(1, textRows) / 1.3))
+    pixelSize: Math.max(8, Math.round(Math.min(lock.height, lock.width * 3 / 4) * 0.4 / Math.max(1, textRows) / 1.3))
     columns: textColumns + 36
     rows: Math.floor((lock.height - bottom.height) / Math.max(1, cellHeight))
     effectOptions: ({

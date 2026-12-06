@@ -31,7 +31,7 @@ DesignBase {
       effect: "spotlights"
       replayEffect: "spotlights"
       margin: 3
-      pixelSize: Math.max(14, Math.round(lock.height / 30))
+      pixelSize: Math.max(14, Math.round(Math.min(lock.height, lock.width * 3 / 4) / 30))
       effectOptions: ({
         spotlights: ["--search-duration", "200", "--spotlight-count", "3", "--beam-width-ratio", "2.5",
                      "--final-gradient-stops", Ttfx.hex(Commons.Color.lock.borderActive), Ttfx.hex(Commons.Color.lock.text)],

@@ -11,7 +11,7 @@ DesignBase {
   inputItem: input
   flashOnFail: false
 
-  readonly property int fs: Math.max(16, Math.round(height / 40))
+  readonly property int fs: Math.max(16, Math.round(Math.min(height, width * 3 / 4) / 40))
 
   Rectangle { anchors.fill: parent; color: lock.deepen(Commons.Color.background, 1.9) }
 
@@ -46,7 +46,7 @@ DesignBase {
       autoPlayRate: 120
       replayEffect: "decrypt"
       margin: 2
-      pixelSize: Math.max(8, Math.round(lock.height * 0.42 / Math.max(1, textRows) / 1.3))
+      pixelSize: Math.max(8, Math.round(Math.min(lock.height, lock.width * 3 / 4) * 0.42 / Math.max(1, textRows) / 1.3))
       effectOptions: ({
         decrypt: ["--typing-speed", "40", "--ciphertext-colors", Ttfx.hex(Commons.Color.muted), Ttfx.hex(Commons.Color.lock.borderActive), Ttfx.hex(Commons.Color.lock.text),
                   "--final-gradient-stops", Ttfx.hex(Commons.Color.lock.borderActive), Ttfx.hex(Commons.Color.lock.text)],

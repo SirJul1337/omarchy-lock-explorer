@@ -46,6 +46,10 @@ BorderSurface {
   readonly property int rowHeight: Style.space(76)
   readonly property int rowThumbWidth: Style.space(112)
   readonly property int rowThumbHeight: Math.round(rowThumbWidth * 9 / 16)
+  // The design is drawn at the monitor's size and fitted whole into each
+  // frame, letterboxed on a portrait or ultrawide monitor (#100).
+  function fitScale(w, h) { return Math.min(w / Math.max(1, screenWidth), h / Math.max(1, screenHeight)) }
+  readonly property real rowFit: fitScale(rowThumbWidth - 2, rowThumbHeight - 2)
   readonly property var tabs: [
     { id: "favorites", name: "Favorites" },
     { id: "styling", name: "Styling" },
@@ -187,7 +191,8 @@ BorderSurface {
       Rectangle {
         id: previewFrame
         width: parent.width
-        height: Math.round(width * 9 / 16)
+        // Up to square for a portrait monitor.
+        height: Math.round(width * Math.min(1, Math.max(9 / 16, side.screenHeight / Math.max(1, side.screenWidth))))
         radius: side.explorer.cornerRadius
         color: Commons.Color.background
         border.width: 1
@@ -195,11 +200,12 @@ BorderSurface {
         clip: true
 
         Item {
-          x: 1
-          y: 1
+          readonly property real fit: side.fitScale(previewFrame.width - 2, previewFrame.height - 2)
+          x: Math.round((previewFrame.width - side.screenWidth * fit) / 2)
+          y: Math.round((previewFrame.height - side.screenHeight * fit) / 2)
           width: side.screenWidth
           height: side.screenHeight
-          scale: (previewFrame.width - 2) / side.screenWidth
+          scale: fit
           transformOrigin: Item.TopLeft
           enabled: false   // never let the preview's input steal keyboard focus
           LockHost {
@@ -481,15 +487,16 @@ BorderSurface {
             anchors.margins: 1
             visible: source != "" && !(row.liveShown && row.designUp)
             source: row.cachedThumb
+            fillMode: Image.PreserveAspectFit
             cache: false
             smooth: true
           }
           Item {
-            x: 1
-            y: 1
+            x: Math.round((thumbFrame.width - side.screenWidth * side.rowFit) / 2)
+            y: Math.round((thumbFrame.height - side.screenHeight * side.rowFit) / 2)
             width: side.screenWidth
             height: side.screenHeight
-            scale: (thumbFrame.width - 2) / side.screenWidth
+            scale: side.rowFit
             transformOrigin: Item.TopLeft
             enabled: false
             opacity: row.liveShown ? 1 : 0
@@ -500,7 +507,7 @@ BorderSurface {
               asynchronous: true
               active: row.wanted
               sourceComponent: LockHost {
-                stillTextureSize: Qt.size(side.rowThumbWidth, side.rowThumbHeight)
+                stillTextureSize: Qt.size(Math.max(1, Math.round(side.screenWidth * side.rowFit)), Math.max(1, Math.round(side.screenHeight * side.rowFit)))
                 designId: row.modelData.id
                 revision: side.service ? side.service.designsRevision : 0
                 twelveHour: side.explorer.twelveHour

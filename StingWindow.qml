@@ -2,6 +2,7 @@ import QtQuick
 import QtMultimedia
 import Quickshell
 import Quickshell.Wayland
+import Quickshell.Hyprland
 
 // The unlock clip. It sits over the unlocked desktop, never over the session
 // lock, so a video that will not decode costs a black screen for a moment and
@@ -20,6 +21,54 @@ PanelWindow {
   property var lock: null
 
   visible: lock ? lock.stingPlaying : false
+  // One player, on the monitor in use: the focused one, picked while no clip
+  // plays so a clip never moves. Every other monitor is covered in black for
+  // as long as the clip lasts and fades with it, so the unlocked desktop
+  // does not show beside it on a multi-monitor setup (#100). Without an
+  // answer from Hyprland the compositor places it, as before, uncovered.
+  property var targetScreen: null
+  screen: targetScreen
+  function pickScreen() {
+    var focused = Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : ""
+    var screens = Quickshell.screens || []
+    for (var i = 0; i < screens.length; i++)
+      if (screens[i] && screens[i].name === focused) return screens[i]
+    return null
+  }
+  function refreshScreen() { if (!window.visible) window.targetScreen = window.pickScreen() }
+  Component.onCompleted: refreshScreen()
+  Connections {
+    target: Hyprland
+    ignoreUnknownSignals: true
+    function onFocusedMonitorChanged() { window.refreshScreen() }
+  }
+  Connections {
+    target: Quickshell
+    ignoreUnknownSignals: true
+    function onScreensChanged() { window.refreshScreen() }
+  }
+
+  Variants {
+    model: Quickshell.screens
+    PanelWindow {
+      required property var modelData
+      screen: modelData
+      visible: window.visible && window.targetScreen !== null && modelData !== window.targetScreen
+      anchors { top: true; bottom: true; left: true; right: true }
+      color: "transparent"
+      WlrLayershell.namespace: "omarchy-lock-explorer-sting-cover"
+      WlrLayershell.layer: WlrLayer.Overlay
+      WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+      exclusionMode: ExclusionMode.Ignore
+      Rectangle {
+        anchors.fill: parent
+        color: "black"
+        opacity: stingStage.opacity
+      }
+      MouseArea { anchors.fill: parent; onClicked: window.endSting() }
+    }
+  }
+
   anchors { top: true; bottom: true; left: true; right: true }
   color: "black"
   WlrLayershell.namespace: "omarchy-lock-explorer-sting"
@@ -135,6 +184,7 @@ PanelWindow {
         stingFade.stop()
         if (playerLoader.item) playerLoader.item.stop()
         disarm.restart()
+        Qt.callLater(window.refreshScreen)
       }
     }
   }

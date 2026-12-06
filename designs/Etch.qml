@@ -33,7 +33,7 @@ DesignBase {
       effect: "laseretch"
       replayEffect: "highlight"
       margin: 1
-      pixelSize: Math.max(24, Math.round(lock.height / 18))
+      pixelSize: Math.max(24, Math.round(Math.min(lock.height, lock.width * 3 / 4) / 18))
       effectOptions: ({
         laseretch: ["--etch-speed", "1", "--etch-delay", "2",
                     "--laser-gradient-stops", Ttfx.hex(Qt.lighter(Commons.Color.lock.text, 1.25)), Ttfx.hex(Commons.Color.lock.borderActive),

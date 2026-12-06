@@ -39,7 +39,7 @@ DesignBase {
     anchors.verticalCenterOffset: -Math.round(lock.height * 0.08)
     text: lock.logo
     effect: "beams"
-    pixelSize: Math.max(12, Math.round(lock.height / 62))
+    pixelSize: Math.max(12, Math.round(Math.min(lock.height, lock.width * 3 / 4) / 62))
     // A band around the logo rather than most of the screen: effects still
     // have room to move, and far less of the screen changes every frame.
     columns: Math.min(Math.floor(lock.width * 0.9 / Math.max(1, cellWidth)), textColumns + 40)

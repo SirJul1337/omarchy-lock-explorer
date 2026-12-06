@@ -14,7 +14,7 @@ DesignBase {
 
   // Stroke and block sizes follow the logo's cells so the field matches it.
   readonly property int stroke: Math.max(4, Math.round(art.cellWidth * 0.9))
-  readonly property int block: Math.max(12, Math.round(height / 54))
+  readonly property int block: Math.max(12, Math.round(Math.min(height, width * 3 / 4) / 54))
   readonly property string bgHex: Ttfx.hex(Commons.Color.background)
 
   Rectangle { anchors.fill: parent; color: Commons.Color.background }
@@ -43,7 +43,7 @@ DesignBase {
       effect: "pour"
       replayEffect: "pour"
       margin: 4
-      pixelSize: Math.max(8, Math.round(lock.height * 0.44 / Math.max(1, textRows) / 1.3))
+      pixelSize: Math.max(8, Math.round(Math.min(lock.height, lock.width * 3 / 4) * 0.44 / Math.max(1, textRows) / 1.3))
       textColor: Commons.Color.background
       backgroundColor: Commons.Color.lock.borderActive
       effectOptions: ({

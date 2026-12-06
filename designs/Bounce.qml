@@ -28,7 +28,7 @@ DesignBase {
     text: Ttfx.blockText(lock.clock("HH:mm").replace(/[^0-9:]/g, ""))
     effect: "bouncyballs"
     replayEffect: "pour"
-    pixelSize: Math.max(16, Math.round(lock.height / 30))
+    pixelSize: Math.max(16, Math.round(Math.min(lock.height, lock.width * 3 / 4) / 30))
     anchorText: "s"
     columns: textColumns + 16
     // Tall canvas so the balls fall from near the top of the screen.

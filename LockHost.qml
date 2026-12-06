@@ -126,6 +126,9 @@ Item {
   // never fires there. The end of the wake grace is the other moment the
   // field comes back to life: claim it then as well (#85).
   onInputBlockedChanged: if (!inputBlocked && inputEnabled) Qt.callLater(forcePasswordFocus)
+  // The field is disabled while PAM checks a password and drops focus; reclaim
+  // it on the active lock surface as soon as the check finishes.
+  onAuthenticatingPasswordChanged: if (!authenticatingPassword && inputEnabled && windowActive) Qt.callLater(forcePasswordFocus)
 
   onDesignIdChanged: designFallback = false
 
@@ -191,7 +194,10 @@ Item {
       if (host.design && !host.isUserDesign) return Qt.resolvedUrl("designs/" + host.design.file)
       return ""
     }
-    onLoaded: host.attach(item)
+    onLoaded: {
+      host.attach(item)
+      if (host.inputEnabled && host.windowActive) Qt.callLater(host.forcePasswordFocus)
+    }
     onStatusChanged: {
       if (status === Loader.Error) {
         host.loadError = sourceComponent ? sourceComponent.errorString() : "failed to load"

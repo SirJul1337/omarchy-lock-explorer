@@ -817,8 +817,10 @@ Item {
 
   function showsInput(screen) {
     if (inputMonitor === "all" || !screen) return true
-    var names = []
     var screens = Quickshell.screens || []
+    // Avoid reading screen.name on a removed/dangling ShellScreen during hotplug teardown.
+    if (screens.indexOf(screen) === -1) return false
+    var names = []
     for (var i = 0; i < screens.length; i++) if (screens[i] && screens[i].name) names.push(screens[i].name)
     if (names.indexOf(inputMonitor) === -1) return true
     return screen.name === inputMonitor

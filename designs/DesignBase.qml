@@ -564,8 +564,10 @@ Item {
     return Qt.darker(c, light ? 1 + (factor - 1) * 0.08 : factor)
   }
 
+  readonly property bool windowActive: Window.active
+
   function forcePasswordFocus() {
-    if (inputEnabled && inputItem) inputItem.forceActiveFocus()
+    if (inputEnabled && inputItem && inputItem.enabled) inputItem.forceActiveFocus()
   }
 
   function clearPassword() {
@@ -579,6 +581,10 @@ Item {
   // the moment it does so the first digit lands.
   onFido2NeedsPinChanged: if (fido2NeedsPin && inputEnabled) Qt.callLater(forcePasswordFocus)
 
+  // The field is disabled while PAM checks a password, which drops its focus;
+  // reclaim it once the check ends so the next try types without a click.
+  onAuthenticatingPasswordChanged: if (!authenticatingPassword && inputEnabled && windowActive) Qt.callLater(forcePasswordFocus)
+
   // A suspend/resume cycle leaves the password field without item focus, and
   // nothing here used to claim it back: inputEnabled stays true for the whole
   // lock, so onInputEnabledChanged never fires, and Component.onCompleted ran
@@ -588,11 +594,13 @@ Item {
   //
   // The surface keeps compositor keyboard focus across the cycle — only the
   // item focus is lost — so the field itself is what has to be watched.
+  // Gate on windowActive so an inactive monitor's lock surface does not fight
+  // the active one for focus on multi-monitor setups.
   Connections {
     target: base.inputItem
     ignoreUnknownSignals: true
     function onActiveFocusChanged() {
-      if (base.inputEnabled && base.inputItem && !base.inputItem.activeFocus)
+      if (base.inputEnabled && base.windowActive && base.inputItem && base.inputItem.enabled && !base.inputItem.activeFocus)
         Qt.callLater(base.forcePasswordFocus)
     }
   }

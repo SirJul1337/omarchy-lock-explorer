@@ -940,7 +940,10 @@ Item {
   }
 
   function setInputMonitor(name) {
-    var value = String(name || "all")
+    var value = String(name || "all").trim()
+    // An output name (DP-4, HDMI-A-1, eDP-1, ...) or "all"; nothing else is
+    // kept in shell.json.
+    if (!/^[A-Za-z0-9._-]{1,64}$/.test(value)) return false
     inputMonitorOverride = value
     if (shell && typeof shell.updateEntryInline === "function") {
       var current = pluginEntry()
@@ -2352,7 +2355,7 @@ echo "$out"
   signal exploreViewRequested(string view)
 
   function maybeResyncBoot() {
-    if (!bootResync || bootApplying || !bootResyncArmed) return
+    if (!bootResync || bootApplying || !bootResyncArmed || bootSplash === "omarchy-splash") return
     if (bootApplied.length === 0 || bootAppliedTheme.length === 0 || bootCurrentTheme.length === 0) return
     if (bootAppliedTheme === bootCurrentTheme) return
     logEvent("boot-resync " + bootAppliedTheme + " -> " + bootCurrentTheme)
@@ -2767,7 +2770,7 @@ echo "$out"
   // Advance at most once per boot: the stamp file keeps the boot id, so
   // shell restarts inside the same boot leave the rotation alone.
   function maybeRotateBoot() {
-    if (bootSetting !== "rotate") return
+    if (bootSetting !== "rotate" || bootSplash === "omarchy-splash") return
     var list = bootRotation
     if (!list || list.length === 0) return
     var idx = list.indexOf(bootApplied)
@@ -2792,6 +2795,40 @@ echo "$out"
     }
   }
 
+  // What draws the disk unlock prompt at boot. Omarchy 4.6 puts its own
+  // omarchy-splash hook on the busybox initramfs line in place of Plymouth
+  // (sway + seatd + Quickshell built into the image), and later versions a
+  // native omarchy-splashd, so the Plymouth theme this plugin applies is then
+  // never shown (#98). Omarchy's HOOKS baseline falls back to Plymouth until
+  // the splash's own pieces are installed, and this follows the same rule:
+  // the hook installed, named in a mkinitcpio config, and its condition met.
+  // "plymouth" until known.
+  property string bootSplash: "plymouth"
+
+  Process {
+    id: bootSplashCheckProc
+    command: Bounded.run(["bash", "-c",
+      "confs=(/etc/mkinitcpio.conf /etc/mkinitcpio.conf.d/*.conf); " +
+      "{ [[ -f /etc/initcpio/install/omarchy-splash || -f /usr/lib/initcpio/install/omarchy-splash ]] && " +
+      "grep -qs -- omarchy-splash \"${confs[@]}\"; } || { echo plymouth; exit 0; }; " +
+      "if grep -qs -- omarchy-splashd \"${confs[@]}\"; then [[ -x /usr/lib/omarchy-splash/omarchy-splashd ]] && { echo omarchy-splash; exit 0; }; " +
+      "elif command -v sway >/dev/null && command -v seatd-launch >/dev/null && command -v quickshell >/dev/null; then echo omarchy-splash; exit 0; fi; " +
+      "echo plymouth"], { deadline: 10, cap: 4096 })
+    stdout: StdioCollector {
+      id: bootSplashCheckOut
+      waitForEnd: true
+      onStreamFinished: {
+        var found = String(bootSplashCheckOut.text || "").trim() === "omarchy-splash" ? "omarchy-splash" : "plymouth"
+        if (found !== root.bootSplash) root.logEvent("boot-splash=" + found)
+        root.bootSplash = found
+        // The automatic steps wait for the answer: neither asks for a
+        // password to build a theme that is not shown.
+        root.maybeRotateBoot()
+        root.maybeResyncBoot()
+      }
+    }
+  }
+
   // Armed a little after startup so a stale palette right after login gets
   // one polkit prompt once the desktop has settled, not mid-splash.
   property bool bootResyncArmed: false
@@ -2803,10 +2840,9 @@ echo "$out"
       root.bootResyncArmed = true
       root.refreshBootLists()
       bootRotateCheckProc.running = true
-      // The resync runs after the rotation so one that just advanced
-      // satisfies it.
-      root.maybeRotateBoot()
-      root.maybeResyncBoot()
+      // Then the rotation and the resync, in that order so a rotation that
+      // just advanced satisfies the resync.
+      bootSplashCheckProc.running = true
     }
   }
 
@@ -3938,70 +3974,84 @@ echo "$out"
     }
   }
 
-  PanelWindow {
-    id: previewWindow
-    visible: root.previewVisible
-    anchors { top: true; bottom: true; left: true; right: true }
-    color: "transparent"
-    WlrLayershell.namespace: "omarchy-lock-explorer-preview"
-    WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
-    exclusionMode: ExclusionMode.Ignore
+  // `omarchy-shell lock preview`: one window per monitor, laid out as the
+  // lock itself is (#100): the design with its field where showsInput says,
+  // Companion on the other monitors. Each window builds its design only
+  // while the preview is up.
+  Variants {
+    model: Quickshell.screens
 
-    UnlockLayer {
-      anchors.fill: parent
-      animation: root.unlockAnimation
-      duration: root.unlockDuration
-      active: root.previewUnlocking
+    PanelWindow {
+      id: previewWindow
+      required property var modelData
+      readonly property bool takesInput: root.showsInput(modelData)
+      screen: modelData
+      visible: root.previewVisible
+      anchors { top: true; bottom: true; left: true; right: true }
+      color: "transparent"
+      WlrLayershell.namespace: "omarchy-lock-explorer-preview"
+      WlrLayershell.layer: WlrLayer.Overlay
+      WlrLayershell.keyboardFocus: takesInput ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+      exclusionMode: ExclusionMode.Ignore
 
-      LockHost {
+      Loader {
         anchors.fill: parent
-        designId: root.previewDesignId.length > 0 ? root.previewDesignId : root.designId
-        revision: root.designsRevision
-        userDesigns: root.userDesigns
-        backgroundPath: root.backgroundPath
-        backgroundVersion: root.backgroundVersion
-        avatarPath: root.avatarPath
-        avatarVersion: root.avatarVersion
-        fingerprintConfigured: root.fingerprintConfigured
-        authenticatingPassword: false
-        failureMessage: root.previewFailure
-        failedAttempts: root.previewFailure.length > 0 ? 1 : 0
-        inputEnabled: root.previewVisible && !root.previewUnlocking
-        loadBackground: root.previewVisible
-        passwordText: root.previewTyped
-        videoPath: root.videoPath
-        videoPlaying: root.previewVisible
-        faceConfigured: root.faceConfigured
-        fido2Configured: root.fido2Configured
-        unlockPlayback: root.previewClipPlaying
-        clipSpeed: root.clipSpeed
-        twelveHour: root.twelveHour
-        wallpaperBlur: root.wallpaperBlurValue
-        wallpaperDim: root.wallpaperDimShift
-        uiScale: root.uiScale
-        holdStill: root.motionReduced
-        language: root.language
-        fullName: root.accountName
-        showLayoutBadge: root.showLayoutBadge
-        showCapsBadge: root.showCapsBadge
-        allowPasswordToggle: root.allowPasswordToggle
-        showAuthIcons: root.showAuthIcons
-        batteryLow: root.batteryLow
-        batteryPercent: root.batteryPercent
-        ownerMessage: root.ownerMessage
-        // Hold the clip's last frame in the preview instead of snapping back
-        // to the start; Esc (hidePreview) resets it.
-        onUnlockFinished: {}
-        onPasswordTextEdited: function(password) { root.previewTyped = password }
-        onFaceRequested: root.retryFace()
-      }
-    }
+        active: root.previewVisible
+        sourceComponent: UnlockLayer {
+          animation: root.unlockAnimation
+          duration: root.unlockDuration
+          active: root.previewUnlocking
 
-    MouseArea {
-      anchors.fill: parent
-      acceptedButtons: Qt.LeftButton | Qt.RightButton
-      onClicked: { root.previewVisible = false; root.previewDesignId = "" }
+          LockHost {
+            anchors.fill: parent
+            designId: !previewWindow.takesInput ? "companion" : (root.previewDesignId.length > 0 ? root.previewDesignId : root.designId)
+            revision: root.designsRevision
+            userDesigns: root.userDesigns
+            backgroundPath: root.backgroundPath
+            backgroundVersion: root.backgroundVersion
+            avatarPath: root.avatarPath
+            avatarVersion: root.avatarVersion
+            fingerprintConfigured: root.fingerprintConfigured
+            authenticatingPassword: false
+            failureMessage: root.previewFailure
+            failedAttempts: root.previewFailure.length > 0 ? 1 : 0
+            inputEnabled: previewWindow.takesInput && root.previewVisible && !root.previewUnlocking
+            loadBackground: root.previewVisible
+            passwordText: root.previewTyped
+            videoPath: root.videoPath
+            videoPlaying: root.previewVisible
+            faceConfigured: root.faceConfigured
+            fido2Configured: root.fido2Configured
+            unlockPlayback: root.previewClipPlaying && previewWindow.takesInput
+            clipSpeed: root.clipSpeed
+            twelveHour: root.twelveHour
+            wallpaperBlur: root.wallpaperBlurValue
+            wallpaperDim: root.wallpaperDimShift
+            uiScale: root.uiScale
+            holdStill: root.motionReduced
+            language: root.language
+            fullName: root.accountName
+            showLayoutBadge: root.showLayoutBadge
+            showCapsBadge: root.showCapsBadge
+            allowPasswordToggle: root.allowPasswordToggle
+            showAuthIcons: root.showAuthIcons
+            batteryLow: root.batteryLow
+            batteryPercent: root.batteryPercent
+            ownerMessage: root.ownerMessage
+            // Hold the clip's last frame in the preview instead of snapping back
+            // to the start; Esc (hidePreview) resets it.
+            onUnlockFinished: {}
+            onPasswordTextEdited: function(password) { root.previewTyped = password }
+            onFaceRequested: root.retryFace()
+          }
+        }
+      }
+
+      MouseArea {
+        anchors.fill: parent
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        onClicked: { root.previewVisible = false; root.previewDesignId = "" }
+      }
     }
   }
 
@@ -4790,6 +4840,7 @@ echo "$out"
       readonly property string bootApplied: root.bootApplied
       readonly property int bootAppliedVersion: root.bootAppliedVersion
       readonly property string bootAppliedTheme: root.bootAppliedTheme
+      readonly property string bootSplash: root.bootSplash
       readonly property string bootCurrentTheme: root.bootCurrentTheme
       readonly property bool bootResync: root.bootResync
       readonly property int bootPreviewsVersion: root.bootPreviewsVersion
@@ -5291,7 +5342,8 @@ echo "$out"
 
     function boot(): string {
       var applied = root.bootApplied.length > 0 ? root.bootApplied : "stock"
-      return root.bootSetting + " (applied: " + applied + (root.bootApplying ? ", rebuilding" : "") + ")"
+      return root.bootSetting + " (applied: " + applied + (root.bootApplying ? ", rebuilding" : "") +
+        (root.bootSplash === "omarchy-splash" ? "; not shown: omarchy-splash draws the unlock prompt" : "") + ")"
     }
 
     function setBoot(value: string): string {
@@ -5366,7 +5418,7 @@ echo "$out"
     }
 
     function setInputMonitor(name: string): string {
-      return root.setInputMonitor(name) ? "ok" : "failed"
+      return root.setInputMonitor(name) ? "ok" : "invalid-name (an output name or all)"
     }
 
     function unlockAnimation(): string {

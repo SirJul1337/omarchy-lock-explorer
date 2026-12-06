@@ -247,8 +247,10 @@ omarchy-shell lock ownerMessage
 omarchy-shell lock setOwnerMessage "If found, call +45 ..."   # empty clears it
 ```
 
-With more than one monitor you can pick which one shows the sign-in with `setInputMonitor`.
-The others get a clock only screen (typing still works there).
+With more than one monitor you can pick which one shows the sign-in, under Settings > Password
+field on in the explorer or with `setInputMonitor`. The others get a clock only screen (typing
+still works there). `omarchy-shell lock preview` shows the same layout on every monitor, and an
+unlock clip plays on the focused monitor while the others stay black until it ends.
 
 The unlock is instant unless you ask for an animation. Settings in the explorer (`U`) turns one
 on, and `setUnlockDuration` sets its length. With one on, the lock screen animates away rather than blinking out: the design fades into the plain wallpaper and the desktop is behind it on the
@@ -451,6 +453,11 @@ shows up on its own.
 
 The boot screen fails safe: a broken theme drops Plymouth to its plain text prompt, and the
 boot itself is never touched.
+
+Omarchy 4.6 and later draw the disk passphrase prompt with their own boot splash
+(`omarchy-splash`) instead of Plymouth, so a boot screen chosen here does not show there. The
+Boot screen page says so when that is the case, and `omarchy-shell lock boot` adds "not shown".
+Applying Stock still takes back what an earlier version applied.
 
 The screen that asks for your disk passphrase at first boot is Plymouth, not the shell, so it
 normally stays the stock Omarchy one no matter which design you pick. Designs with a boot twin

@@ -341,7 +341,8 @@ Item {
     service ? service.avatarPath : "", service ? service.avatarVersion : 0,
     lockLanguage, accountName, twelveHour, wallpaperBlurValue, wallpaperDimShift, uiScale, motionReduced,
     showLayoutBadge, showCapsBadge, allowPasswordToggle, showAuthIcons,
-    String(Commons.Color.lock.text), String(Commons.Color.lock.background), String(Commons.Color.background), thumbWidth
+    String(Commons.Color.lock.text), String(Commons.Color.lock.background), String(Commons.Color.background), thumbWidth,
+    panel.width, panel.height
   ].join("|")
   onThumbStateKeyChanged: thumbCache = ({})
   function thumbFor(id) {
@@ -549,6 +550,8 @@ Item {
   }
   readonly property string bootApplied: service ? service.bootApplied : ""
   readonly property string bootAppliedTheme: service ? service.bootAppliedTheme : ""
+  // "omarchy-splash" when Omarchy draws the unlock prompt itself (4.6+, #98).
+  readonly property bool bootSplashOwned: service ? service.bootSplash === "omarchy-splash" : false
   readonly property string bootNowName: {
     if (bootApplied.length === 0) return root.tr("Stock Omarchy")
     if (bootApplied === "theme") return root.tr("Theme colors")
@@ -1115,6 +1118,15 @@ Item {
   readonly property int cellWidth: Math.floor(grid.width / columns)
   readonly property int thumbWidth: cellWidth - gap
   readonly property int thumbHeight: Math.round(thumbWidth * 9 / 16)
+  // Previews draw the design at the monitor's own size and scale it into
+  // their frame. The frames stay 16:9 for the grid and the rows, and the
+  // design is fitted inside, whole, so a portrait or ultrawide monitor gets
+  // a letterboxed preview instead of one cut off at the bottom (#100). The
+  // large live previews go up to square for a portrait monitor.
+  function fitScale(w, h) { return Math.min(w / Math.max(1, panel.width), h / Math.max(1, panel.height)) }
+  function liveFrameHeight(w) { return Math.round(w * Math.min(1, Math.max(9 / 16, panel.height / Math.max(1, panel.width)))) }
+  readonly property real thumbScale: fitScale(thumbWidth, thumbHeight)
+  readonly property size thumbFitSize: Qt.size(Math.max(1, Math.round(panel.width * thumbScale)), Math.max(1, Math.round(panel.height * thumbScale)))
 
   // Tab asked for via `omarchy-shell lock exploreTab <tab>`; open() resets to
   // styling otherwise, so the request has to survive the summon.
@@ -1379,6 +1391,27 @@ Item {
   function setWakeGrace(ms) {
     if (!root.service || typeof root.service.setWakeGrace !== "function") return
     root.service.setWakeGrace(ms)
+  }
+
+  readonly property string inputMonitor: service && service.inputMonitor !== undefined ? String(service.inputMonitor) : "all"
+  readonly property var inputMonitorOptions: {
+    var list = [{ id: "all", name: root.tr("Every monitor") }]
+    var screens = Quickshell.screens || []
+    var seen = false
+    for (var i = 0; i < screens.length; i++) {
+      var s = screens[i]
+      if (!s || !s.name) continue
+      if (s.name === root.inputMonitor) seen = true
+      list.push({ id: s.name, name: s.name + " · " + s.width + "×" + s.height })
+    }
+    // A choice for a monitor that is not plugged in stays pickable.
+    if (!seen && root.inputMonitor !== "all") list.push({ id: root.inputMonitor, name: root.inputMonitor })
+    return list
+  }
+
+  function setInputMonitor(value) {
+    if (!root.service || typeof root.service.setInputMonitor !== "function") return
+    root.service.setInputMonitor(value)
   }
 
   function setFaceStart(value) {
@@ -2625,6 +2658,21 @@ Item {
                   current: root.mediaControls ? "on" : "off"
                   onPicked: function(id) { root.setMediaControls(id === "on") }
                 }
+
+                // Which monitor carries the password field; the others show
+                // the quieter Companion screen. Only with more than one
+                // monitor, or a choice left over from one (#100).
+                SettingRow {
+                  explorer: root
+                  visible: root.inputMonitorOptions.length > 2 || root.inputMonitor !== "all"
+                  label: root.tr("Password field on")
+                  help: root.inputMonitor === "all"
+                        ? root.tr("Every monitor shows the lock screen with its own password field.")
+                        : root.tr("Only this monitor shows the password field; the others show a clock and a lock. If it is unplugged, every monitor gets the field again.")
+                  options: root.inputMonitorOptions
+                  current: root.inputMonitor
+                  onPicked: function(id) { root.setInputMonitor(id) }
+                }
               }
 
               SettingSection {
@@ -2823,6 +2871,32 @@ Item {
                 color: root.muted
                 font.family: root.fontFamily
                 font.pixelSize: Style.font.bodySmall
+              }
+
+              // Omarchy 4.6+ draws the disk unlock prompt with its own
+              // omarchy-splash instead of Plymouth, so nothing chosen here
+              // shows at boot. Say so rather than apply silently (#98).
+              Rectangle {
+                visible: root.mainTab === "boot" && root.bootSplashOwned
+                width: parent.width
+                height: splashNote.implicitHeight + Style.space(20)
+                color: Qt.rgba(root.danger.r, root.danger.g, root.danger.b, 0.10)
+                border.width: 1
+                border.color: Qt.rgba(root.danger.r, root.danger.g, root.danger.b, 0.45)
+                Text {
+                  id: splashNote
+                  anchors.left: parent.left
+                  anchors.right: parent.right
+                  anchors.verticalCenter: parent.verticalCenter
+                  anchors.leftMargin: Style.space(14)
+                  anchors.rightMargin: Style.space(14)
+                  wrapMode: Text.WordWrap
+                  text: root.tr("This Omarchy draws the disk unlock screen with its own boot splash (omarchy-splash), not Plymouth, so the boot screen chosen here is not shown at boot. Applying Stock takes back what earlier versions applied.")
+                  textFormat: Text.PlainText
+                  color: Commons.Color.menu.text
+                  font.family: root.fontFamily
+                  font.pixelSize: Style.font.caption
+                }
               }
 
               // Apply banner: nothing is built until you press Apply.
@@ -4020,7 +4094,7 @@ Item {
         // Live render of the selected design, scaled from full screen.
         Rectangle {
           width: parent.width
-          height: Math.round(parent.width * 9 / 16)
+          height: root.liveFrameHeight(parent.width)
           radius: root.cornerRadius
           color: Commons.Color.background
           border.width: 1
@@ -4028,9 +4102,12 @@ Item {
           clip: true
 
           Item {
+            readonly property real fit: root.fitScale(parent.width - 2, parent.height - 2)
             width: panel.width
             height: panel.height
-            scale: (parent.width - 2) / panel.width
+            scale: fit
+            x: Math.round((parent.width - panel.width * fit) / 2)
+            y: Math.round((parent.height - panel.height * fit) / 2)
             transformOrigin: Item.TopLeft
             enabled: false   // never let the preview's input steal keyboard focus
             LockHost {
@@ -4246,7 +4323,7 @@ Item {
             var key = root.thumbStateKey
             var dpr = Screen.devicePixelRatio || 1
             thumbLoader.item.grabToImage(function(result) { root.keepThumb(id, key, result) },
-              Qt.size(Math.round(root.thumbWidth * dpr), Math.round(root.thumbHeight * dpr)))
+              Qt.size(Math.round(root.thumbFitSize.width * dpr), Math.round(root.thumbFitSize.height * dpr)))
           }
 
           Rectangle {
@@ -4268,13 +4345,17 @@ Item {
                 anchors.fill: parent
                 visible: cell.inView && source != "" && !(cell.liveShown && cell.designUp)
                 source: cell.cachedThumb
+                fillMode: Image.PreserveAspectFit
                 cache: false
                 smooth: true
               }
               Item {
+                readonly property real fit: root.fitScale(frame.width - frame.border.width * 2, frame.height - frame.border.width * 2)
                 width: panel.width
                 height: panel.height
-                scale: (frame.width - frame.border.width * 2) / panel.width
+                scale: fit
+                x: Math.round((frame.width - frame.border.width * 2 - panel.width * fit) / 2)
+                y: Math.round((frame.height - frame.border.width * 2 - panel.height * fit) / 2)
                 transformOrigin: Item.TopLeft
                 visible: cell.inView
                 opacity: cell.liveShown ? 1 : 0
@@ -4285,7 +4366,7 @@ Item {
                   asynchronous: true
                   active: cell.wanted
                   sourceComponent: LockHost {
-                    stillTextureSize: Qt.size(root.thumbWidth, root.thumbHeight)
+                    stillTextureSize: root.thumbFitSize
                     designId: cell.modelData.id
                     revision: root.service ? root.service.designsRevision : 0
                     userDesigns: root.userDesigns

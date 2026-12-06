@@ -17,7 +17,8 @@
 # only switches its lock back on by itself when the config remembers to
 # (cloneSourceRestores, which older configs lack), so the plugin is never
 # deleted while it is the only thing that can lock the screen. If the handover
-# does not take, the plugin's lock is switched back on and nothing is removed.
+# does not take, the plugin's lock is switched back on, nothing is removed, and
+# the script reports which lock answers after checking it, warning when none does.
 #
 # Your own designs (~/.config/omarchy/lock-designs, boot-designs and
 # lock-videos) are left alone.
@@ -45,15 +46,56 @@ builtin_lock_active() {
   plugin_enabled omarchy.lock && ! plugin_enabled "$plugin_id" && builtin_lock_answers
 }
 
+plugin_lock_answers() {
+  local status
+  status=$(omarchy-shell lock status 2>/dev/null) || return 1
+  jq -e 'type == "object" and has("passwordPam") and has("design")' <<<"$status" >/dev/null 2>&1
+}
+
+plugin_lock_active() {
+  plugin_enabled "$plugin_id" && plugin_lock_answers
+}
+
+# Wait up to 10 s for one of the checks above.
+wait_for() {
+  local _
+  for _ in $(seq 1 20); do
+    "$@" && return 0
+    sleep 0.5
+  done
+  return 1
+}
+
 # Switch Omarchy's own lock screen on, which takes this plugin's place, and wait
 # for the shell to load it.
 hand_over_lock() {
-  local _
   omarchy plugin enable omarchy.lock >/dev/null 2>&1 || true
-  for _ in $(seq 1 20); do
-    builtin_lock_active && return 0
-    sleep 0.5
-  done
+  wait_for builtin_lock_active
+}
+
+# The handover did not take. Switch this plugin's lock back on and report the
+# lock that actually answers, never one that is only assumed. If neither does,
+# try the built-in one once more before giving up.
+roll_back() {
+  omarchy plugin enable "$plugin_id" >/dev/null 2>&1 || true
+  if wait_for plugin_lock_active; then
+    echo "Omarchy's own lock screen did not take over, so nothing was removed. This plugin's" >&2
+    echo "lock screen is on again. Check that the shell runs (omarchy restart shell) and try again." >&2
+    return 0
+  fi
+  if builtin_lock_active; then
+    echo "Omarchy's own lock screen came up late; nothing was removed and it is the lock in use." >&2
+    echo "Run this again to finish." >&2
+    return 0
+  fi
+  omarchy plugin enable omarchy.lock >/dev/null 2>&1 || true
+  if wait_for builtin_lock_active; then
+    echo "This plugin's lock screen did not come back, so Omarchy's own lock screen is on." >&2
+    echo "Nothing was removed. Run this again to finish." >&2
+    return 0
+  fi
+  echo "WARNING: no lock screen answers right now (neither this plugin's nor Omarchy's own)." >&2
+  echo "Nothing was removed. Run: omarchy restart shell, then check with: omarchy-shell lock status" >&2
   return 1
 }
 
@@ -62,9 +104,7 @@ hand_over_lock() {
 main() {
   echo "Switching to Omarchy's own lock screen..."
   if ! hand_over_lock; then
-    omarchy plugin enable "$plugin_id" >/dev/null 2>&1 || true
-    echo "Omarchy's own lock screen did not take over, so nothing was removed and this plugin" >&2
-    echo "still locks the screen. Check that the shell runs (omarchy restart shell) and try again." >&2
+    roll_back || true
     exit 1
   fi
   echo "Omarchy's own lock screen is on"

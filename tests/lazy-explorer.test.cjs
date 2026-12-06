@@ -48,7 +48,7 @@ function hostContext() {
   };
   c.host = c;
   vm.createContext(c);
-  for (const name of ['deliver', 'run', 'open', 'toggle', 'close'])
+  for (const name of ['pendingKey', 'deliver', 'run', 'open', 'toggle', 'close'])
     vm.runInContext(functionSource(host, name), c);
   // What the Loader does once the explorer is built.
   c.finishLoad = () => {
@@ -87,4 +87,28 @@ test('a close before the explorer is built drops the open it was waiting on', ()
   c.close();
   c.finishLoad();
   assert.deepEqual(c.calls, ['onBootResnapshotRequested card,true']);
+});
+
+test('the queue keeps one entry per kind however many requests arrive', () => {
+  const c = hostContext();
+  for (let i = 0; i < 10000; i++) {
+    c.deliver({ event: 'onBootDesignLoaded', args: ['d' + i, 'x'] });
+    c.deliver({ event: 'onClipDesignAdded', args: ['c' + i] });
+    if (i % 2) c.open('{' + i + '}'); else c.toggle();
+  }
+  assert.equal(c.pending.length, 3);
+  c.finishLoad();
+  assert.deepEqual(c.calls, ['onBootDesignLoaded d9999,x', 'onClipDesignAdded c9999', 'open {9999}']);
+});
+
+test('a failed load empties the queue and stops it from growing', () => {
+  const c = hostContext();
+  c.open('{}');
+  c.deliver({ event: 'onExploreTabRequested', args: ['settings'] });
+  // What the Loader's onStatusChanged does on Loader.Error.
+  assert.match(host, /onStatusChanged: if \(status === Loader\.Error\) \{\s*host\.loadFailed = true\s*host\.pending = \[\]/);
+  c.host.loadFailed = true;
+  c.host.pending = [];
+  for (let i = 0; i < 1000; i++) { c.open('{}'); c.deliver({ event: 'onClipDesignAdded', args: [String(i)] }); }
+  assert.equal(c.pending.length, 0);
 });

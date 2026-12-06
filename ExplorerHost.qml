@@ -30,12 +30,25 @@ Item {
   Component.onDestruction: if (host.bridgeUnsubscribe) host.bridgeUnsubscribe()
 
   // Calls and service requests that came before the explorer was built,
-  // replayed in order once it is.
+  // replayed in order once it is. One entry per kind, the latest: an open or
+  // toggle replaces an earlier open or toggle, a service request an earlier
+  // one of the same name. So the queue never holds more than the six kinds
+  // below however many requests arrive while the explorer loads, and if the
+  // explorer fails to load it is emptied and stays closed, instead of growing
+  // in the shell that also hosts the lock.
   property var pending: []
+  property bool loadFailed: false
+
+  function pendingKey(entry) {
+    if (entry.call === "open" || entry.call === "toggle") return "call:open"
+    return entry.call ? "call:" + entry.call : "event:" + entry.event
+  }
 
   function deliver(entry) {
     if (explorer.item) { host.run(entry); return }
-    host.pending = host.pending.concat([entry])
+    if (host.loadFailed) return
+    var key = host.pendingKey(entry)
+    host.pending = host.pending.filter(function(e) { return host.pendingKey(e) !== key }).concat([entry])
     explorer.active = true
   }
 
@@ -69,6 +82,11 @@ Item {
     active: false
     asynchronous: true
     source: "Explorer.qml"
+    onStatusChanged: if (status === Loader.Error) {
+      host.loadFailed = true
+      host.pending = []
+      console.warn("lock-explorer: the explorer failed to load; requests for it are dropped until the shell restarts")
+    }
     onLoaded: {
       item.omarchyPath = Qt.binding(function() { return host.omarchyPath })
       item.shell = Qt.binding(function() { return host.shell })

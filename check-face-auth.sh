@@ -6,37 +6,34 @@
 #     checked instead.
 #   - Glance (pam_glance.so): the module asks the user's glanced daemon, which
 #     keeps its encrypted enrollment in the user's data directory.
+# One that is ready is enough: the service may name both.
 
 FACE_PAM="/etc/pam.d/omarchy-lock-face"
+MODULE_DIR="/usr/lib/security"
+FACELOCK_MODELS="/var/lib/facelock/models"
 
-# 1. PAM config must exist
-if [[ ! -f "$FACE_PAM" ]]; then
-  echo no
-  exit 0
-fi
+# The service loads the module on a line that is not commented out, and the
+# module is installed.
+loads() {
+  grep -q "^[^#]*$1" "$FACE_PAM" 2>/dev/null && [[ -f "$MODULE_DIR/$1" ]]
+}
 
-# 2. facelock: module present and at least one model enrolled (.onnx files)
-if grep -q "pam_facelock.so" "$FACE_PAM" 2>/dev/null; then
-  if [[ -f /usr/lib/security/pam_facelock.so ]] \
-    && [[ -d /var/lib/facelock/models ]] \
-    && compgen -G "/var/lib/facelock/models/*.onnx" > /dev/null 2>&1; then
-    echo yes
-  else
-    echo no
-  fi
-  exit 0
-fi
+# facelock: at least one model enrolled (.onnx files)
+facelock_ready() {
+  loads pam_facelock.so && compgen -G "$FACELOCK_MODELS/*.onnx" > /dev/null 2>&1
+}
 
-# 3. Glance: module present and an enrollment store for this user
-if grep -q "pam_glance.so" "$FACE_PAM" 2>/dev/null; then
+# Glance: an enrollment store for this user
+glance_ready() {
+  local home data
+  loads pam_glance.so || return 1
   home=$(getent passwd "$(id -u)" | cut -d: -f6)
   data=${XDG_DATA_HOME:-$home/.local/share}
-  if [[ -f /usr/lib/security/pam_glance.so ]] && [[ -s "$data/glance/enrollment.bin" ]]; then
-    echo yes
-  else
-    echo no
-  fi
-  exit 0
-fi
+  [[ -s "$data/glance/enrollment.bin" ]]
+}
 
-echo no
+if facelock_ready || glance_ready; then
+  echo yes
+else
+  echo no
+fi

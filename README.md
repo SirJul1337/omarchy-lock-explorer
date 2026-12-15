@@ -118,6 +118,16 @@ enrolled, or `pam_glance` with a Glance enrollment) pressing Enter on an empty p
 starts a face check, the same as the stock lock. The password field shows an icon for each one
 that is available.
 
+Glance's own `glancectl setup-pam` adds its module to the password service, not to
+`omarchy-lock-face`, so create `/etc/pam.d/omarchy-lock-face` for it yourself:
+
+```pam
+#%PAM-1.0
+auth       sufficient                  pam_glance.so
+auth       required                    pam_deny.so
+account    include                     system-local-login
+```
+
 **When the camera looks** is yours to set, under *Face unlock starts* in Settings:
 
 | | |

@@ -14,6 +14,7 @@ Colors and fonts follow your Omarchy theme.
 - **Multi-monitor aware**, with a clock-only screen on the others, and a 12-hour clock option
 - **In your language**, with reduce motion, a larger size and wallpaper blur and dim for every design
 - **Search and favorites** in the explorer, and a built-in check for anything missing from an install
+- **Community designs** made by other Omarchy users, reviewed before they ship, and [yours can be one of them](COMMUNITY.md)
 
 ## Install
 
@@ -61,6 +62,18 @@ Every password field has an eye button to show what you typed (Ctrl+E does the s
 
 Show off the one you ended up with, or one you built, in [Show your lock screen](https://github.com/SirJul1337/omarchy-lock-explorer/discussions/32).
 
+### Community designs
+
+The **Community** tab in the explorer and the side panel holds lock screens made by people who use
+Omarchy, sent in as pull requests. Every one is read line by line and used as a real lock screen by
+a maintainer before it is merged, and ships with the plugin like the designs above, with its
+author's name on the card. Search finds them by name, tag or `@author`.
+
+Built something in the designer you would like others to have? [COMMUNITY.md](COMMUNITY.md) walks
+through sending it in, from copying the file into `designs/` to the pull request. No code yet, only
+an idea? File it as a [design idea](https://github.com/SirJul1337/omarchy-lock-explorer/issues/new?template=design-idea.yml)
+for someone to build.
+
 ## Install details
 
 The shell loads this service a moment before it unloads the stock one, and the `lock` IPC target
@@ -79,7 +92,7 @@ omarchy-shell lock explore
 
 On a new install this opens the side panel: the selected design drawn live at the top, Lock now
 and a full screen preview under it, then search and the designs as a list under Favorites,
-Styling and Animation. Up and Down (or J K) move through the list and the preview follows, Enter
+Styling, Animation, Seasonal and Community. Up and Down (or J K) move through the list and the preview follows, Enter
 makes the selected design the lock screen and keeps the panel up, Left and Right (or Tab) change
 tab, `F` stars, `/` searches, and Esc closes. `O`, or the button at the bottom, opens the full
 explorer on the same design; `O` there goes back to the panel.
@@ -94,14 +107,14 @@ right section, and `omarchy bar move lock-explorer` moves it. *Opens as*, in the
 the two `omarchy-shell lock explore` opens first. An install from before the side panel keeps opening the full explorer. `omarchy-shell lock
 explorePanel` and `exploreFull` open one or the other whatever the setting says.
 
-In the full explorer: arrows (or H J K L) to browse, Tab to go through Styling, Animation, Seasonal and Favorites, Space for full-size preview, Enter to select, Esc to close. Scroll with the mouse wheel or PageUp/PageDown. `U` opens Settings, and `B` the boot screen. `?` lists every key the explorer takes.
+In the full explorer: arrows (or H J K L) to browse, Tab to go through Styling, Animation, Seasonal, Community and Favorites, Space for full-size preview, Enter to select, Esc to close. Scroll with the mouse wheel or PageUp/PageDown. `U` opens Settings, and `B` the boot screen. `?` lists every key the explorer takes.
 
 Settings is one page in sections -- Unlock, Look, Password field, Screen and power, Sign-in and
 security, System -- with a line of help under every choice. It scrolls with the mouse wheel, the
 arrow keys, PageUp/PageDown and Home/End.
 
-`/` (or Ctrl+F, or a click on the field in the header) searches every design by name, description
-and tag, across Styling and Animation at once; Enter or Down goes back to the grid with the matches
+`/` (or Ctrl+F, or a click on the field in the header) searches every design by name, description,
+tag and, for community designs, `@author`, across every tab at once; Enter or Down goes back to the grid with the matches
 kept, Esc clears them. `F` stars the selected design, or click the star on its card, and starred
 designs are listed under Favorites in the sidebar. They are saved on the plugin entry as
 `favorites`; `omarchy-shell lock toggleFavorite zen` and `omarchy-shell lock favorites` do the same
@@ -604,7 +617,7 @@ omarchy-shell lock setClipWallpaper true
 clip alike.
 
 To add a design to the plugin itself, copy one of the files in `designs/`, add it to
-`Designs.js`, run `omarchy restart shell`.
+`Designs.js`, run `omarchy restart shell`. To send one in for everyone, see [COMMUNITY.md](COMMUNITY.md).
 
 A design is a `DesignBase` item. It gets `passwordText`, `failureMessage`, `failedAttempts`,
 `authenticatingPassword`, `fingerprintConfigured`, `faceConfigured`, `fido2Configured`,

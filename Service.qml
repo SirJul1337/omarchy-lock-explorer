@@ -5634,8 +5634,8 @@ echo "$out"
       return "no-shell"
     }
 
-    // Open the explorer on a specific tab: styling, animation, boot or
-    // settings. Also handy for scripting and screenshots.
+    // Open the explorer on a specific tab: styling, animation, seasonal,
+    // community, favorites, boot or settings. Also handy for scripting and screenshots.
     function exploreTab(tab: string): string {
       root.rescanUserDesigns()
       root.exploreTabRequested(String(tab || "styling"))

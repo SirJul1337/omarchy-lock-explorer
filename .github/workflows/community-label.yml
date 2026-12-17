@@ -1,0 +1,72 @@
+name: Community design label
+
+# Labels pull requests that send in a community design, so they are easy to
+# find and sort, and says hello once with what happens next.
+#
+# pull_request_target runs with a token that can label pull requests from
+# forks. It never checks out or runs the pull request's code: it reads the
+# description and the list of changed files through the API, nothing else.
+on:
+  pull_request_target:
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  pull-requests: write
+  issues: write
+
+jobs:
+  label:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const pr = context.payload.pull_request;
+            const body = pr.body || "";
+            const files = await github.paginate(github.rest.pulls.listFiles, {
+              owner: context.repo.owner, repo: context.repo.repo, pull_number: pr.number, per_page: 100,
+            });
+            const names = files.map((f) => f.filename);
+            // From the template, or a new file in designs/ together with a
+            // thumbnail: what a community design pull request looks like.
+            const fromTemplate = body.includes("<!-- community-design -->");
+            const looksLikeOne = files.some((f) => f.status === "added" && /^designs\/[A-Z][A-Za-z0-9]*\.qml$/.test(f.filename))
+              && names.some((n) => /^media\/designs\/[a-z0-9-]+\.jpg$/.test(n));
+            if (!fromTemplate && !looksLikeOne) return;
+
+            const label = "community-design";
+            const have = (pr.labels || []).map((l) => l.name);
+            if (!have.includes(label)) {
+              try {
+                await github.rest.issues.getLabel({ owner: context.repo.owner, repo: context.repo.repo, name: label });
+              } catch (e) {
+                if (e.status !== 404) throw e;
+                await github.rest.issues.createLabel({
+                  owner: context.repo.owner, repo: context.repo.repo, name: label,
+                  color: "c5def5", description: "A lock screen design sent in for the Community tab",
+                });
+              }
+              await github.rest.issues.addLabels({
+                owner: context.repo.owner, repo: context.repo.repo, issue_number: pr.number, labels: [label],
+              });
+            }
+
+            // One welcome comment per pull request, found again by its marker.
+            const marker = "<!-- community-design-welcome -->";
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              owner: context.repo.owner, repo: context.repo.repo, issue_number: pr.number, per_page: 100,
+            });
+            if (comments.some((c) => (c.body || "").includes(marker))) return;
+            await github.rest.issues.createComment({
+              owner: context.repo.owner, repo: context.repo.repo, issue_number: pr.number,
+              body: [
+                marker,
+                "Thanks for sending in a lock screen! This pull request is labelled `community-design`.",
+                "",
+                "What happens next: a maintainer reads the whole design and tries it as their lock screen, usually within a week. "
+                  + "The checks are in [What the review looks at](https://github.com/SirJul1337/omarchy-lock-explorer/blob/main/COMMUNITY.md#what-the-review-looks-at). "
+                  + "In the meantime, `node --test tests/community.test.cjs` points out anything in the entry, file or thumbnail that needs changing.",
+                "",
+                "Once it is merged it ships in the next release, under **Community** in the explorer, with your name on it.",
+              ].join("\n"),
+            });

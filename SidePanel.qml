@@ -54,7 +54,8 @@ BorderSurface {
     { id: "favorites", name: "Favorites" },
     { id: "styling", name: "Styling" },
     { id: "animation", name: "Animation" },
-    { id: "seasonal", name: "Seasonal" }
+    { id: "seasonal", name: "Seasonal" },
+    { id: "community", name: "Community" }
   ]
   readonly property bool filtering: explorer.searchText.trim().length > 0
 
@@ -357,6 +358,10 @@ BorderSurface {
       Row {
         id: tabsRow
         spacing: Style.space(16)
+        // Five tabs, and longer names in some languages, can be wider than
+        // the panel: shrink the row to fit rather than run off the edge.
+        transformOrigin: Item.Left
+        scale: Math.min(1, side.width > 0 && implicitWidth > 0 ? (parent.width / implicitWidth) : 1)
         opacity: side.filtering ? 0.45 : 1
         Repeater {
           model: side.tabs
@@ -405,7 +410,9 @@ BorderSurface {
       textFormat: Text.PlainText
       text: side.filtering
             ? side.explorer.tr("No design matches “%1”. Esc clears the search.").arg(side.explorer.searchText.trim())
-            : side.explorer.tr("Nothing starred yet. Press F on a design, or click the star on its card, to keep it here.")
+            : side.explorer.mainTab === "community"
+              ? side.explorer.tr("No community designs yet. Made one you like? Send it in as a pull request and it can show up here for everyone.")
+              : side.explorer.tr("Nothing starred yet. Press F on a design, or click the star on its card, to keep it here.")
       color: side.explorer.muted
       font.family: side.explorer.fontFamily
       font.pixelSize: Style.font.bodySmall

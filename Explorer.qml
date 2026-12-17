@@ -178,7 +178,7 @@ Item {
       event.accepted = true
       return
     }
-    var tabs = ["favorites", "styling", "animation"]
+    var tabs = ["favorites", "styling", "animation", "seasonal", "community"]
     function stepTab(step) {
       root.searchText = ""
       root.mainTab = tabs[(Math.max(0, tabs.indexOf(root.mainTab)) + step + tabs.length) % tabs.length]
@@ -282,7 +282,7 @@ Item {
     return Designs.all(root.userDesigns).filter(function(d) { return root.favoriteIds.indexOf(d.id) !== -1 })
   }
   function matchesSearch(d, words) {
-    var hay = [d.name, d.id, d.description || ""].concat(d.tags || []).join(" ").toLowerCase()
+    var hay = [d.name, d.id, d.description || "", d.author ? "@" + d.author : ""].concat(d.tags || []).join(" ").toLowerCase()
     for (var i = 0; i < words.length; i++) if (hay.indexOf(words[i]) === -1) return false
     return true
   }
@@ -326,7 +326,7 @@ Item {
     root.service.runDoctor()
   }
 
-  readonly property bool gridTab: mainTab === "styling" || mainTab === "animation" || mainTab === "seasonal" || mainTab === "favorites"
+  readonly property bool gridTab: mainTab === "styling" || mainTab === "animation" || mainTab === "seasonal" || mainTab === "community" || mainTab === "favorites"
 
   readonly property var categories: Designs.categories()
 
@@ -374,6 +374,7 @@ Item {
     if (words.length > 0) return Designs.all(root.userDesigns).filter(function(d) { return root.matchesSearch(d, words) })
     if (mainTab === "animation") return Designs.animations(root.userDesigns)
     if (mainTab === "seasonal") return Designs.seasonal(root.userDesigns)
+    if (mainTab === "community") return Designs.community(root.userDesigns)
     if (mainTab === "favorites") return favoriteDesigns()
     return Designs.stylings(root.userDesigns)
   }
@@ -1568,7 +1569,7 @@ Item {
         root.bootEditBusy = false
     }
     function onExploreTabRequested(tab) {
-      if (tab !== "styling" && tab !== "animation" && tab !== "seasonal" && tab !== "favorites" && tab !== "boot" && tab !== "settings") return
+      if (tab !== "styling" && tab !== "animation" && tab !== "seasonal" && tab !== "community" && tab !== "favorites" && tab !== "boot" && tab !== "settings") return
       // summon() re-runs open() even when already open, and open() resets the
       // tab — stash the request so it survives either path.
       root.requestedTab = tab
@@ -1797,7 +1798,7 @@ Item {
           event.accepted = true
         } else if (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) {
           // Through the grid entries in the sidebar, as if clicking the next.
-          var tabs = ["styling", "animation", "seasonal", "favorites"]
+          var tabs = ["styling", "animation", "seasonal", "community", "favorites"]
           var step = event.key === Qt.Key_Backtab ? tabs.length - 1 : 1
           root.mainTab = tabs[(Math.max(0, tabs.indexOf(root.mainTab)) + step) % tabs.length]
           event.accepted = true
@@ -1884,6 +1885,7 @@ Item {
               if (root.mainTab === "favorites") return root.tr("%1 starred with F").arg(root.designs.length)
               if (root.mainTab === "animation") return root.tr("%1 animated lock screens").arg(Designs.animations(root.userDesigns).length)
               if (root.mainTab === "seasonal") return root.tr("%1 seasonal lock screens").arg(Designs.seasonal(root.userDesigns).length) + " · " + root.tr("In their own colors")
+              if (root.mainTab === "community") return root.tr("%1 community lock screens").arg(Designs.community(root.userDesigns).length) + " · " + root.tr("Reviewed before they ship")
               if (root.mainTab === "editor") return root.bootEditing.length > 0 ? root.tr("Editing %1").arg(root.bootEditing) : root.tr("Make a matching lock screen and boot screen")
               return (root.mainTab === "styling" ? root.tr("%1 lock screen stylings").arg(Designs.stylings(root.userDesigns).length) + " · " : "") + root.currentThemeName + " · " + root.tr("Follows your theme")
             }
@@ -3895,6 +3897,7 @@ Item {
               { id: "styling", name: "Styling", count: Designs.stylings(root.userDesigns).length },
               { id: "animation", name: "Animation", count: Designs.animations(root.userDesigns).length },
               { id: "seasonal", name: "Seasonal", count: Designs.seasonal(root.userDesigns).length },
+              { id: "community", name: "Community", count: Designs.community(root.userDesigns).length },
               { id: "favorites", name: "Favorites", count: root.favoriteDesigns().length },
               { id: "boot", name: "Boot screen", count: 0 },
               { id: "settings", name: "Settings", count: 0 }
@@ -4244,8 +4247,10 @@ Item {
         }
       }
 
-      // What an empty grid means: nothing starred yet, or no match.
+      // What an empty grid means: nothing starred yet, no community design
+      // merged yet, or no match.
       Text {
+        id: emptyGridNote
         visible: root.gridTab && root.designs.length === 0
         anchors.centerIn: grid
         width: Math.min(grid.width, Style.space(420))
@@ -4254,10 +4259,33 @@ Item {
         textFormat: Text.PlainText
         text: root.searchText.trim().length > 0
               ? root.tr("No design matches “%1”. Esc clears the search.").arg(root.searchText.trim())
-              : root.tr("Nothing starred yet. Press F on a design, or click the star on its card, to keep it here.")
+              : root.mainTab === "community"
+                ? root.tr("No community designs yet. Made one you like? Send it in as a pull request and it can show up here for everyone.")
+                : root.tr("Nothing starred yet. Press F on a design, or click the star on its card, to keep it here.")
         color: root.muted
         font.family: root.fontFamily
         font.pixelSize: Style.font.bodySmall
+      }
+      // The way in for a design of your own, under the empty Community grid.
+      Text {
+        visible: emptyGridNote.visible && root.mainTab === "community" && root.searchText.trim().length === 0
+        anchors.top: emptyGridNote.bottom
+        anchors.topMargin: Style.space(12)
+        anchors.horizontalCenter: emptyGridNote.horizontalCenter
+        text: root.tr("How to submit a design") + "  \u2197"
+        textFormat: Text.PlainText
+        color: guideLinkArea.containsMouse ? root.foreground : root.accent
+        font.family: root.fontFamily
+        font.pixelSize: Style.font.bodySmall
+        font.underline: guideLinkArea.containsMouse
+        MouseArea {
+          id: guideLinkArea
+          anchors.fill: parent
+          anchors.margins: -Style.space(4)
+          hoverEnabled: true
+          cursorShape: Qt.PointingHandCursor
+          onClicked: Qt.openUrlExternally(Designs.COMMUNITY_GUIDE)
+        }
       }
 
       GridView {
@@ -4584,6 +4612,7 @@ Item {
             Text {
               width: parent.width
               text: cell.modelData.description + (cell.modelData.credit ? "  ·  " + root.tr("Clip by %1").arg(cell.modelData.credit) : "")
+                    + (cell.modelData.author ? "  ·  " + root.tr("by %1").arg("@" + cell.modelData.author) : "")
               textFormat: Text.PlainText
               color: root.muted
               font.family: root.fontFamily

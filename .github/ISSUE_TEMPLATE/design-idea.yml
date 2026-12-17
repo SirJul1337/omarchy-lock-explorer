@@ -1,0 +1,46 @@
+name: Lock screen design idea
+description: An idea for a lock screen, for anyone to build. Have the code already? Open a pull request instead (see COMMUNITY.md).
+title: "Design idea: "
+labels: ["design-idea"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Ideas filed here are open for anyone to pick up and send in as a [community design](https://github.com/SirJul1337/omarchy-lock-explorer/blob/main/COMMUNITY.md). Built one already? Show it in [Show your lock screen](https://github.com/SirJul1337/omarchy-lock-explorer/discussions/32), or send it in as a pull request.
+  - type: textarea
+    id: idea
+    attributes:
+      label: The idea
+      description: What is on screen, and what happens as you type, get the password wrong and unlock.
+    validations:
+      required: true
+  - type: textarea
+    id: sketch
+    attributes:
+      label: Sketch or reference
+      description: A drawing, a mockup or a screenshot of something like it. Drag images in here.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind
+      multiple: true
+      options:
+        - Minimal
+        - Cards
+        - Clock
+        - Typography
+        - Dark
+        - Fun
+        - Motion (animated or video)
+        - Reactive (responds to typing)
+        - Seasonal
+  - type: dropdown
+    id: build
+    attributes:
+      label: Would you build it?
+      options:
+        - I'd like someone else to build it
+        - I'd like to build it, with some help
+        - I'm building it and will open a pull request
+    validations:
+      required: true

@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Send in a lock screen design
+    url: https://github.com/SirJul1337/omarchy-lock-explorer/blob/main/COMMUNITY.md
+    about: How to get your design into the Community tab, reviewed and shipped with the plugin.
+  - name: Show your lock screen
+    url: https://github.com/SirJul1337/omarchy-lock-explorer/discussions/32
+    about: Share a screenshot of the lock screen you use or built.

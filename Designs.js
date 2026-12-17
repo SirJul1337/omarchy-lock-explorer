@@ -13,6 +13,7 @@ var CATEGORIES = [
   { id: "motion", name: "Motion" },
   { id: "reactive", name: "Reactive" },
   { id: "seasonal", name: "Seasonal" },
+  { id: "community", name: "Community" },
   { id: "custom", name: "Custom" }
 ]
 
@@ -88,6 +89,20 @@ var DESIGNS = [
   { id: "snowglobe", file: "SnowGlobe.qml", name: "Snow Globe", description: "The time inside a snow globe that every key gives a shake", tags: ["seasonal", "clock", "reactive"], anim: true },
 ]
 
+// Community designs: made by people outside the project, submitted as pull
+// requests and reviewed before they are merged (see COMMUNITY.md). They live
+// in designs/ like the rest and are listed under the Community nav. Every
+// entry has the "community" tag, an author (a GitHub login, without the @)
+// and the number of the pull request that brought it in, which
+// tests/community.test.cjs checks.
+//
+//   { id: "wordclock", file: "WordClock.qml", name: "Word Clock",
+//     description: "The time spelled out in words", tags: ["community", "clock", "type"],
+//     author: "someone", pr: 123 },
+var COMMUNITY = [
+]
+DESIGNS = DESIGNS.concat(COMMUNITY)
+
 // Not listed in the explorer, used for monitors without input.
 var HIDDEN = [
   { id: "companion", file: "Companion.qml", name: "Companion", description: "Clock only, for secondary monitors", tags: [] }
@@ -103,9 +118,15 @@ function all(user) { return DESIGNS.concat(user || []) }
 // sitting among the rest.
 function isAnimated(d) { return !!(d && (d.anim === true || d.clip === true)) }
 function isSeasonal(d) { return !!(d && (d.tags || []).indexOf("seasonal") !== -1) }
-function stylings(user) { return all(user).filter(function(d) { return !isAnimated(d) && !isSeasonal(d) }) }
-function animations(user) { return all(user).filter(function(d) { return isAnimated(d) && !isSeasonal(d) }) }
-function seasonal(user) { return all(user).filter(function(d) { return isSeasonal(d) }) }
+// A community design sits under Community only, seasonal or animated or not.
+function isCommunity(d) { return !!(d && (d.tags || []).indexOf("community") !== -1) }
+function stylings(user) { return all(user).filter(function(d) { return !isAnimated(d) && !isSeasonal(d) && !isCommunity(d) }) }
+function animations(user) { return all(user).filter(function(d) { return isAnimated(d) && !isSeasonal(d) && !isCommunity(d) }) }
+function seasonal(user) { return all(user).filter(function(d) { return isSeasonal(d) && !isCommunity(d) }) }
+function community(user) { return all(user).filter(function(d) { return isCommunity(d) }) }
+
+// Where people find out how to send in a design of their own.
+var COMMUNITY_GUIDE = "https://github.com/SirJul1337/omarchy-lock-explorer/blob/main/COMMUNITY.md"
 
 function categories() { return CATEGORIES }
 

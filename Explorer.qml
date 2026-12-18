@@ -1157,7 +1157,7 @@ Item {
       // the ones switched between.
       var active = Designs.byId(root.activeDesignId, root.userDesigns)
       root.mainTab = root.isFavorite(root.activeDesignId) ? "favorites"
-        : (active && Designs.isAnimated(active) ? "animation" : "styling")
+        : Designs.navFor(active)
       if (!root.selectById(root.activeDesignId)) root.selectedIndex = 0
       root.tourStep = root.tourSeen ? -1 : 0
     } else {
@@ -1564,6 +1564,12 @@ Item {
       root.mainTab = "animation"
       Qt.callLater(function() { root.selectById(id) })
     }
+    function onThemeDesignsAdded(id) {
+      if (!root.opened) return
+      var d = Designs.byId(id, root.userDesigns)
+      if (d) root.mainTab = Designs.navFor(d)
+      Qt.callLater(function() { root.selectById(id) })
+    }
     function onBootPreviewsVersionChanged() {
       if (root.service && !root.service.bootPreviewsRunning && !root.service.bootPreviewsPending)
         root.bootEditBusy = false
@@ -1870,7 +1876,10 @@ Item {
               font.letterSpacing: 2
             }
           }
+          Row {
+          spacing: Style.space(12)
           Text {
+            anchors.verticalCenter: parent.verticalCenter
             text: {
               if (root.wallpaperBroken) return root.tr("Wallpaper failed to load")
                 + (root.wallpaperIsWebp ? " — " + root.tr("WebP needs %1, then %2").arg("sudo pacman -S qt6-imageformats").arg("omarchy restart shell") : "")
@@ -1893,6 +1902,34 @@ Item {
             color: root.wallpaperBroken ? root.danger : root.muted
             font.family: root.fontFamily
             font.pixelSize: Style.font.bodySmall
+          }
+          // The way in for a design of your own: always there on the Community
+          // tab, so it does not go away once the tab has designs in it.
+          Rectangle {
+            visible: root.mainTab === "community" && root.searchText.trim().length === 0
+            anchors.verticalCenter: parent.verticalCenter
+            width: makeOwnLabel.implicitWidth + Style.space(16)
+            height: makeOwnLabel.implicitHeight + Style.space(6)
+            color: Qt.rgba(root.accent.r, root.accent.g, root.accent.b, makeOwnArea.containsMouse ? 0.28 : 0.14)
+            border.width: 1
+            border.color: Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.6)
+            Text {
+              id: makeOwnLabel
+              anchors.centerIn: parent
+              text: "+ " + root.tr("Make your own design") + "  \u2197"
+              textFormat: Text.PlainText
+              color: root.foreground
+              font.family: root.fontFamily
+              font.pixelSize: Style.font.caption
+            }
+            MouseArea {
+              id: makeOwnArea
+              anchors.fill: parent
+              hoverEnabled: true
+              cursorShape: Qt.PointingHandCursor
+              onClicked: Qt.openUrlExternally(Designs.COMMUNITY_GUIDE)
+            }
+          }
           }
         }
 
@@ -3964,6 +4001,66 @@ Item {
         }
       }
 
+      // The lock screens that came with the theme, while there are any you do
+      // not have. They are someone else's code, so the first click says so and
+      // the second one adds them.
+      Text {
+        visible: themeDesignsBtn.visible && themeDesignsBtn.confirming
+        anchors.left: themeDesignsBtn.left
+        anchors.right: themeDesignsBtn.right
+        anchors.bottom: themeDesignsBtn.top
+        anchors.bottomMargin: Style.space(6)
+        text: root.tr("They run as code on your lock screen. Add them only if you trust the theme.")
+        textFormat: Text.PlainText
+        wrapMode: Text.WordWrap
+        color: root.foreground
+        font.family: root.fontFamily
+        font.pixelSize: Style.font.caption
+      }
+      Rectangle {
+        id: themeDesignsBtn
+        readonly property int count: root.service && root.service.themeDesignFiles ? root.service.themeDesignFiles.length : 0
+        property bool confirming: false
+        visible: count > 0
+        onCountChanged: confirming = false
+        anchors.left: parent.left
+        anchors.leftMargin: card.contentLeftInset
+        anchors.bottom: newDesignBtn.top
+        anchors.bottomMargin: Style.space(8)
+        width: root.sidebarW
+        height: Style.space(34)
+        color: Qt.rgba(root.foreground.r, root.foreground.g, root.foreground.b, themeDesignsArea.containsMouse ? 0.08 : 0.0)
+        border.width: 1
+        border.color: themeDesignsBtn.confirming ? root.accent : Qt.rgba(root.foreground.r, root.foreground.g, root.foreground.b, 0.3)
+        Behavior on color { ColorAnimation { duration: 100 } }
+
+        Text {
+          anchors.centerIn: parent
+          text: themeDesignsBtn.confirming ? root.tr("Sure?") : "+ " + root.tr("From your theme") + " (" + themeDesignsBtn.count + ")"
+          textFormat: Text.PlainText
+          color: themeDesignsArea.containsMouse || themeDesignsBtn.confirming ? Commons.Color.menu.text : root.muted
+          font.family: root.fontFamily
+          font.pixelSize: Style.font.bodySmall
+        }
+
+        Timer {
+          interval: 8000
+          running: themeDesignsBtn.confirming
+          onTriggered: themeDesignsBtn.confirming = false
+        }
+
+        MouseArea {
+          id: themeDesignsArea
+          anchors.fill: parent
+          hoverEnabled: true
+          onClicked: {
+            if (!themeDesignsBtn.confirming) { themeDesignsBtn.confirming = true; return }
+            themeDesignsBtn.confirming = false
+            root.service.addThemeDesigns()
+          }
+        }
+      }
+
       // "+ New design" at the top of the three: the visual designer, where a
       // lock screen is put together by dragging pieces onto the screen.
       Rectangle {
@@ -4266,28 +4363,6 @@ Item {
         font.family: root.fontFamily
         font.pixelSize: Style.font.bodySmall
       }
-      // The way in for a design of your own, under the empty Community grid.
-      Text {
-        visible: emptyGridNote.visible && root.mainTab === "community" && root.searchText.trim().length === 0
-        anchors.top: emptyGridNote.bottom
-        anchors.topMargin: Style.space(12)
-        anchors.horizontalCenter: emptyGridNote.horizontalCenter
-        text: root.tr("How to submit a design") + "  \u2197"
-        textFormat: Text.PlainText
-        color: guideLinkArea.containsMouse ? root.foreground : root.accent
-        font.family: root.fontFamily
-        font.pixelSize: Style.font.bodySmall
-        font.underline: guideLinkArea.containsMouse
-        MouseArea {
-          id: guideLinkArea
-          anchors.fill: parent
-          anchors.margins: -Style.space(4)
-          hoverEnabled: true
-          cursorShape: Qt.PointingHandCursor
-          onClicked: Qt.openUrlExternally(Designs.COMMUNITY_GUIDE)
-        }
-      }
-
       GridView {
         id: grid
         visible: root.gridTab

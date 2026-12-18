@@ -1,5 +1,6 @@
 import QtQuick
 import qs.Commons
+import qs.Commons as Commons
 
 // The jump to lightspeed. Stars stream out from the middle of the screen and
 // stretch into streaks as the ship speeds up. Every keystroke is a burst of
@@ -11,7 +12,7 @@ DesignBase {
   // 0 is a slow cruise, 1 is the stars fully stretched.
   property real boost: 0
 
-  Rectangle { anchors.fill: parent; color: Color.background }
+  Rectangle { anchors.fill: parent; color: Commons.Color.background }
 
   // How fast the ship is going, and how far it has gone. The stars themselves
   // are drawn by a shader (shaders/lightspeed.frag) from these two numbers, so
@@ -37,8 +38,8 @@ DesignBase {
     // The soft glow where the stars come from, brighter the faster you go.
     property real glow: 0.06 + lock.boost * 0.2
     property vector2d viewSize: Qt.vector2d(width, height)
-    property color base: Color.lock.text
-    property color accent: Color.lock.borderActive
+    property color base: Commons.Color.lock.text
+    property color accent: Commons.Color.lock.borderActive
     fragmentShader: Qt.resolvedUrl("shaders/lightspeed.frag.qsb")
     blending: true
     // Drawn into a half size texture and scaled up: a quarter of the pixels
@@ -79,7 +80,7 @@ DesignBase {
     Text {
       anchors.horizontalCenter: parent.horizontalCenter
       text: lock.clock("HH:mm")
-      color: Color.lock.text
+      color: Commons.Color.lock.text
       font.family: Style.font.family
       font.pixelSize: Math.round(Style.font.baseSize * 9)
       font.weight: Font.Light
@@ -88,7 +89,7 @@ DesignBase {
     Text {
       anchors.horizontalCenter: parent.horizontalCenter
       text: lock.date("dddd, d MMMM")
-      color: lock.withAlpha(Color.lock.text, 0.7)
+      color: lock.withAlpha(Commons.Color.lock.text, 0.7)
       font.family: Style.font.family
       font.pixelSize: Style.font.heading
       font.letterSpacing: 2
@@ -119,7 +120,7 @@ DesignBase {
         readonly property bool onRight: index % 2 === 1
         readonly property bool onBottom: index > 1
         readonly property real inset: 24 * (1 - lock.boost)
-        readonly property color ink: lock.errorState ? Color.lock.textError : Color.lock.borderActive
+        readonly property color ink: lock.errorState ? Commons.Color.lock.textError : Commons.Color.lock.borderActive
         width: 22
         height: 16
         x: onRight ? field.width - width - inset : inset
@@ -139,7 +140,7 @@ DesignBase {
       ? lock.tr(lock.failedAttempts === 1 ? "1 failed attempt" : "%1 failed attempts").arg(lock.failedAttempts)
       : (lock.fingerprintConfigured ? lock.fingerprintHint(lock.tr("Touch the sensor or press Enter")) : lock.tr("Press Enter to unlock"))
     textFormat: Text.PlainText
-    color: lock.failedAttempts > 0 ? Color.lock.textError : lock.withAlpha(Color.lock.text, 0.45)
+    color: lock.failedAttempts > 0 ? Commons.Color.lock.textError : lock.withAlpha(Commons.Color.lock.text, 0.45)
     font.family: Style.font.family
     font.pixelSize: Style.font.bodySmall
     font.letterSpacing: 2

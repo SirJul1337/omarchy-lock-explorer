@@ -1,5 +1,6 @@
 import QtQuick
 import qs.Commons
+import qs.Commons as Commons
 
 // The blue screen everyone has met at least once, except that here the only
 // thing wrong is that the screen is locked. The percentage climbs as you type,
@@ -9,7 +10,7 @@ DesignBase {
   inputItem: field.input
   shakeOnFail: true
 
-  // A blue screen is blue in every theme. Set this to Color.background for one
+  // A blue screen is blue in every theme. Set this to Commons.Color.background for one
   // that follows yours.
   property color screenColor: "#0a5cad"
   property color ink: "#ffffff"

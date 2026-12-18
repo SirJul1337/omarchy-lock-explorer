@@ -4611,8 +4611,10 @@ Item {
             }
             Text {
               width: parent.width
-              text: cell.modelData.description + (cell.modelData.credit ? "  ·  " + root.tr("Clip by %1").arg(cell.modelData.credit) : "")
-                    + (cell.modelData.author ? "  ·  " + root.tr("by %1").arg("@" + cell.modelData.author) : "")
+              // A community design's author goes first: the line is cut to fit
+              // the card, and the credit must not be what gets cut.
+              text: (cell.modelData.author ? root.tr("by %1").arg("@" + cell.modelData.author) + "  ·  " : "")
+                    + cell.modelData.description + (cell.modelData.credit ? "  ·  " + root.tr("Clip by %1").arg(cell.modelData.credit) : "")
               textFormat: Text.PlainText
               color: root.muted
               font.family: root.fontFamily

@@ -172,6 +172,10 @@ function resolve(id, user) {
   return byId(id, user) || byId(DEFAULT_ID) || DESIGNS[0]
 }
 
+// First line of a design copied from a theme until it is chosen
+// (extras/theme-designs.sh). LockHost never runs a file that starts with it.
+var THEME_MARK = "// lock-explorer: from a theme, not run until chosen"
+
 function fromUserFile(path) {
   var name = String(path).split("/").pop().replace(/\.qml$/, "")
   var id = "my-" + name.toLowerCase().replace(/[^a-z0-9]+/g, "-")

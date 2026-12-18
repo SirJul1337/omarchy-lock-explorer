@@ -97,8 +97,10 @@ Item {
   readonly property string userLocalPath: isUserDesign ? decodeURIComponent(String(design.path).replace(/^file:\/\//, "")) : ""
   // A design copied from a theme and not chosen yet: its code is not run,
   // here or in any preview. Classic stands in, with a note saying why.
-  readonly property bool untrusted: isUserDesign && design.untrusted === true
-  onUntrustedChanged: if (untrusted) rebuildUser(); else if (isUserDesign) { designFallback = false; userFile.reload() }
+  readonly property bool untrusted: isUserDesign && (design.untrusted === true || markedFile)
+  // The open file starts with the theme mark (rebuildUser).
+  property bool markedFile: false
+  onUntrustedChanged: if (untrusted) { if (!markedFile) rebuildUser() } else if (isUserDesign && !userItem) { designFallback = false; userFile.reload() }
   property Item userItem: null
   readonly property Item item: userItem !== null ? userItem : loader.item
   readonly property bool ready: item !== null
@@ -308,12 +310,23 @@ Item {
   function rebuildUser() {
     if (userItem) { userItem.destroy(); userItem = null }
     if (!isUserDesign) return
-    if (untrusted) { loadError = ""; designFallback = true; return }
+    // The list's flag, not markedFile: the text below is what clears that.
+    if (design.untrusted === true) { loadError = ""; designFallback = true; return }
     try {
-      var obj = Qt.createQmlObject(userFile.text(), userContainer, design.path)
+      // Checked on the text itself too, so a list that lost the flag still
+      // cannot run a design copied from a theme that was never chosen.
+      var source = userFile.text()
+      if (source.split("\n", 1)[0].replace(/\r$/, "") === Designs.THEME_MARK) {
+        loadError = ""
+        designFallback = true
+        markedFile = true
+        return
+      }
+      var obj = Qt.createQmlObject(source, userContainer, design.path)
       obj.anchors.fill = userContainer
       attach(obj)
       userItem = obj
+      markedFile = false
       loadError = ""
       designFallback = false
       if (inputEnabled) Qt.callLater(forcePasswordFocus)
@@ -329,6 +342,7 @@ Item {
   }
 
   onIsUserDesignChanged: if (!isUserDesign && userItem) { userItem.destroy(); userItem = null }
+  onUserLocalPathChanged: markedFile = false
 
   Connections {
     target: host.item

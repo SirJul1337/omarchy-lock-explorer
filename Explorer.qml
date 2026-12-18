@@ -1469,6 +1469,9 @@ Item {
 
   function openDesigner(design) {
     if (!design || !design.path) return
+    // The designer runs a layout's custom pieces: not for a theme's copy that
+    // was never chosen. The code editor shows it as text instead.
+    if (design.untrusted) { root.openEditor(design); return }
     root.designingDesign = design
     root.designing = true
     root.editing = false
@@ -1598,7 +1601,7 @@ Item {
     root.selectionError = ""
     var how = everywhere && root.followTheme ? "all" : undefined
     if (root.service && typeof root.service.setDesign === "function") {
-      if (root.service.setDesign(id, how)) {
+      if (root.service.setDesign(id, how, true)) {
         if (dismissAfter) root.dismiss()
       } else root.selectionError = "Could not select this lock design"
       return

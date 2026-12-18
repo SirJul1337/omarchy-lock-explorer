@@ -5,6 +5,7 @@ import qs.Commons
 import qs.Commons as Commons
 import "designs"
 import "Designer.js" as D
+import "Designs.js" as Designs
 import "ExplorerStrings.js" as UiText
 
 // The visual designer: a palette of pieces on the left, the lock screen at
@@ -141,6 +142,12 @@ Item {
   }
 
   function adopt(text) {
+    // A design copied from a theme and not chosen yet: its custom pieces would
+    // run here (DesignerItem), so it is not opened.
+    if (String(text || "").split("\n", 1)[0].replace(/\r$/, "") === Designs.THEME_MARK) {
+      loadError = designer.tr("From your theme. Its code runs once you choose it.")
+      return
+    }
     var parsed = D.parse(text)
     if (!parsed) {
       loadError = designer.tr("This design was not made in the designer. Open it with the code editor instead.")

@@ -1084,7 +1084,9 @@ Item {
   function followThemeDesign() {
     if (!followTheme || rotateDesigns !== "off" || bootCurrentTheme.length === 0) return
     var want = themeDesigns[bootCurrentTheme]
-    if (!want || String(want) === designId || !Designs.byId(String(want), root.userDesigns)) return
+    var wanted = want ? Designs.byId(String(want), root.userDesigns) : null
+    // A copy from a theme that was never chosen is not picked for you.
+    if (!wanted || String(want) === designId || wanted.untrusted) return
     logEvent("theme-design " + bootCurrentTheme + " -> " + want)
     setDesign(String(want))
   }
@@ -1293,8 +1295,12 @@ Item {
   // gets this list passed in rather than reading Designs.js module state.
   property var userDesigns: []
 
+  // A rescan asked for while one runs is queued, not dropped: the running
+  // one may have read a file before it changed (a theme design's mark going).
+  property bool userDesignsAgain: false
   function rescanUserDesigns() {
-    if (!userDesignsProc.running) userDesignsProc.running = true
+    if (userDesignsProc.running) userDesignsAgain = true
+    else userDesignsProc.running = true
     rescanThemeDesigns()
   }
 
@@ -1304,7 +1310,7 @@ Item {
   // loaded until addThemeDesigns().
   readonly property string themeDesignsPath: pluginDir + "/extras/theme-designs.sh"
   // The first line of every copy until it is chosen (theme-designs.sh).
-  readonly property string themeDesignMark: "// lock-explorer: from a theme, not run until chosen"
+  readonly property string themeDesignMark: Designs.THEME_MARK
   property var themeDesignFiles: []
   signal themeDesignsAdded(string id)
 
@@ -1322,9 +1328,20 @@ Item {
     return true
   }
 
+  // Files waiting for `theme-designs.sh trust`, one run at a time: a second
+  // choice while one runs is queued, not dropped.
+  property var themeTrustQueue: []
+  function runThemeTrust() {
+    if (themeTrustProc.running || themeTrustQueue.length === 0) return
+    var file = themeTrustQueue[0]
+    themeTrustQueue = themeTrustQueue.slice(1)
+    themeTrustProc.command = Bounded.run([themeDesignsPath, "trust", file], { deadline: 15, cap: 65536 })
+    themeTrustProc.running = true
+  }
   Process {
     id: themeTrustProc
-    onExited: root.rescanUserDesigns()
+    // The file lost its mark: open views read it again.
+    onExited: { root.designsRevision += 1; root.rescanUserDesigns(); Qt.callLater(root.runThemeTrust) }
   }
 
   Process {
@@ -2937,13 +2954,16 @@ echo "$out"
   // every theme, which forgets the per-theme picks so this design shows
   // whatever theme comes up. "turn", or a day: a rotation turn (rotateDesign),
   // which is not a pick, so the theme does not remember it; the day is saved.
-  function setDesign(id, how) {
+  // chosen: the user picked this design themself (Use or Enter in the
+  // explorer, the setDesign / setDesignForAll IPC). Only that may let a design
+  // copied from a theme run; theme-follow, rotation and fallbacks pass nothing.
+  function setDesign(id, how, chosen) {
     var d = Designs.byId(String(id || ""), root.userDesigns)
     if (!d) return false
     // Choosing a design from a theme is what lets its code run: drop the mark
     // from the file, and from the list now so the lock does not wait on it.
     if (d.untrusted) {
-      if (how === "turn" || (how && how !== "all")) return false
+      if (chosen !== true) return false
       root.userDesigns = root.userDesigns.map(function(x) {
         if (x.id !== d.id) return x
         var y = Object.assign({}, x)
@@ -2952,8 +2972,8 @@ echo "$out"
         return y
       })
       root.designsRevision += 1
-      themeTrustProc.command = Bounded.run([themeDesignsPath, "trust", decodeURIComponent(d.path.replace(/^file:\/\//, ""))], { deadline: 15, cap: 65536 })
-      themeTrustProc.running = true
+      themeTrustQueue = themeTrustQueue.concat([decodeURIComponent(d.path.replace(/^file:\/\//, ""))])
+      runThemeTrust()
       logEvent("theme-design trusted " + d.id)
     }
     designOverride = d.id
@@ -4377,10 +4397,14 @@ echo "$out"
 
   Process {
     id: userDesignsProc
+    onExited: if (root.userDesignsAgain) { root.userDesignsAgain = false; running = true }
     // Files built on ClipDesign are tagged (with their clip file when it is
     // named inline) so they keep their animation flag and their video across
     // rescans.
-    command: Bounded.run(["bash", "-c", "for f in \"$0\"/*.qml; do [ -f \"$f\" ] || continue; c=$(grep -o 'clipName: \"[^\"]*\"' \"$f\" 2>/dev/null | head -1 | cut -d'\"' -f2); if [ -n \"$c\" ]; then printf '%s\\tclip\\t%s\\n' \"$f\" \"$c\"; elif grep -q ClipDesign \"$f\" 2>/dev/null; then printf '%s\\tclip\\n' \"$f\"; elif [ \"$(head -n 1 \"$f\" 2>/dev/null)\" = \"$1\" ]; then printf '%s\\tuntrusted\\n' \"$f\"; elif grep -q '// designer:1:' \"$f\" 2>/dev/null; then printf '%s\\tdesigner\\n' \"$f\"; else printf '%s\\n' \"$f\"; fi; done", root.userDesignsDir, root.themeDesignMark], { deadline: 30, cap: 1048576 })
+    // Columns: path, theme mark, kind, clip file. The mark is read for every
+    // file whatever its kind, and comes before the one column taken from the
+    // file's text (tabs and CRs stripped), so that text cannot shift it.
+    command: Bounded.run(["bash", "-c", "for f in \"$0\"/*.qml; do [ -f \"$f\" ] || continue; k=; c=$(grep -o 'clipName: \"[^\"]*\"' \"$f\" 2>/dev/null | head -1 | cut -d'\"' -f2 | tr -d '\\t\\r'); if [ -n \"$c\" ] || grep -q ClipDesign \"$f\" 2>/dev/null; then k=clip; elif grep -q '// designer:1:' \"$f\" 2>/dev/null; then k=designer; fi; u=; l=$(head -n 1 \"$f\" 2>/dev/null); [ \"${l%$'\\r'}\" = \"$1\" ] && u=untrusted; printf '%s\\t%s\\t%s\\t%s\\n' \"$f\" \"$u\" \"$k\" \"$c\"; done", root.userDesignsDir, root.themeDesignMark], { deadline: 30, cap: 1048576 })
     stdout: StdioCollector {
       waitForEnd: true
       onStreamFinished: {
@@ -4388,9 +4412,9 @@ echo "$out"
         var list = lines.map(function(l) {
           var parts = l.split("\t")
           var d = Designs.fromUserFile(parts[0].trim())
-          if (parts.length > 1 && parts[1].trim() === "clip") { d.anim = true; d.clip = true }
+          if (parts.length > 2 && parts[2].trim() === "clip") { d.anim = true; d.clip = true }
           // Made in the designer: E opens it there instead of in the code editor.
-          if (parts.length > 1 && parts[1].trim() === "designer") {
+          if (parts.length > 2 && parts[2].trim() === "designer") {
             d.designer = true
             d.description = "Made in the designer"
           }
@@ -4399,9 +4423,17 @@ echo "$out"
             d.untrusted = true
             d.description = "From your theme · runs once you choose it"
           }
-          if (parts.length > 2 && parts[2].trim().length > 0) d.clipFile = parts[2].trim()
+          if (parts.length > 3 && parts[3].trim().length > 0) d.clipFile = parts[3].trim()
           return d
         })
+        // Two files can map to one id (Clock.qml, clock.qml). Keep one, an
+        // unmarked file over a theme copy, so a copy never stands in for yours.
+        var byId = {}
+        list.forEach(function(d) {
+          var have = byId[d.id]
+          if (!have || (have.untrusted && !d.untrusted)) byId[d.id] = d
+        })
+        list = list.filter(function(d) { return byId[d.id] === d })
         if (JSON.stringify(list) !== JSON.stringify(root.userDesigns)) {
           root.userDesigns = list
           root.designsRevision += 1
@@ -4947,7 +4979,7 @@ echo "$out"
       signal exploreViewRequested(string view)
       signal bootDesignLoaded(string name, string content)
 
-      function setDesign(id, how) { return root.setDesign(id, how) }
+      function setDesign(id, how, chosen) { return root.setDesign(id, how, chosen) }
       function customizeDesign(id, fresh) { return root.customizeDesign(id, fresh) }
       function createDesignerDesign(content) { return root.createDesignerDesign(content) }
       function deleteDesign(id) { return root.deleteDesign(id) }
@@ -5239,12 +5271,12 @@ echo "$out"
     }
 
     function setDesign(id: string): string {
-      return root.setDesign(id) ? "ok" : "unknown-design"
+      return root.setDesign(id, undefined, true) ? "ok" : "unknown-design"
     }
 
     // The same, for every theme at once: the per-theme picks are forgotten.
     function setDesignForAll(id: string): string {
-      return root.setDesign(id, "all") ? "ok" : "unknown-design"
+      return root.setDesign(id, "all", true) ? "ok" : "unknown-design"
     }
 
     function setKeepDisplayOn(value: string): string {

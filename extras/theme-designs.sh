@@ -26,9 +26,11 @@ to="$HOME/.config/omarchy/lock-designs"
 if [[ $action == trust ]]; then
   file="$theme"
   name="${file##*/}"
-  [[ $file == "$to/$name" && $name =~ ^[A-Za-z][A-Za-z0-9_-]*\.qml$ ]] || fail "not a design in $to"
+  # Any plain .qml directly in the folder: a copy renamed by hand stays choosable.
+  [[ $file == "$to/$name" && $name == *.qml && $name != .* && -n ${name%.qml} ]] || fail "not a design in $to"
   [[ -f $file && ! -L $file ]] || fail "not a plain file: $file"
-  [[ $(head -n 1 -- "$file") == "$mark" ]] || exit 0
+  first=$(head -n 1 -- "$file")
+  [[ ${first%$'\r'} == "$mark" ]] || exit 0
   tail -n +2 -- "$file" | put_file "$to" "$name"
   exit 0
 fi
@@ -42,14 +44,30 @@ from="$HOME/.config/omarchy/themes/$theme/lock-designs"
 
 [[ $action == list ]] || safe_dir "$to"
 
+# The id Designs.fromUserFile gives a file name: lower case, other runs as "-".
+design_id() {
+  local base="${1%.qml}"
+  base="${base,,}"
+  printf '%s' "${base//[^a-z0-9]/-}" | tr -s '-'
+}
+taken=""
+for have in "$to"/*.qml; do
+  [[ -e $have || -L $have ]] && taken+=" $(design_id "${have##*/}")"
+done
+
 count=0
 for file in "$from"/*.qml; do
   [[ -f $file && ! -L $file ]] || continue
   name="${file##*/}"
   [[ $name =~ ^[A-Za-z][A-Za-z0-9_-]*\.qml$ ]] || continue
   (( $(stat -c %s -- "$file") <= max_bytes )) || continue
-  # A file of that name is yours, edited or not, and is never replaced.
+  # A file of that name is yours, edited or not, and is never replaced. Nor is
+  # one that maps to the same design id (Designs.fromUserFile): Clock.qml and
+  # clock.qml would both be my-clock, and the copy could stand in for yours.
   [[ ! -e $to/$name && ! -L $to/$name ]] || continue
+  id=$(design_id "$name")
+  [[ " $taken " != *" $id "* ]] || continue
+  taken+=" $id"
   count=$((count + 1))
   (( count <= max_files )) || break
   if [[ $action == list ]]; then

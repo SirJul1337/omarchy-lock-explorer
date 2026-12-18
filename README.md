@@ -602,8 +602,10 @@ Keep the `import "../plugins/io.github.sirjul1337.lock-explorer/designs"` line, 
 
 A theme can bring lock screens of its own: `.qml` files in a `lock-designs` folder in the theme's
 repository. With such a theme on, the explorer sidebar shows "+ From your theme", which copies them
-to `~/.config/omarchy/lock-designs/` after asking once more. Nothing from a theme is copied or run
-before that, and a file of the same name you already have is left as it is. From the command line:
+to `~/.config/omarchy/lock-designs/` after asking once more. Nothing from a theme is copied before
+that, and a file of the same name you already have is left as it is. A copy is not run, not even in
+a preview, until you choose it as your lock screen: until then Classic stands in for it, and the
+copy's first line marks it. From the command line:
 
 ```sh
 omarchy-shell lock addThemeDesigns

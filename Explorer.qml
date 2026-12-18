@@ -1564,11 +1564,12 @@ Item {
       root.mainTab = "animation"
       Qt.callLater(function() { root.selectById(id) })
     }
+    // Shows where the copies went without selecting one: a design from a
+    // theme runs only once it is chosen.
     function onThemeDesignsAdded(id) {
       if (!root.opened) return
       var d = Designs.byId(id, root.userDesigns)
       if (d) root.mainTab = Designs.navFor(d)
-      Qt.callLater(function() { root.selectById(id) })
     }
     function onBootPreviewsVersionChanged() {
       if (root.service && !root.service.bootPreviewsRunning && !root.service.bootPreviewsPending)

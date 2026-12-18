@@ -7,6 +7,7 @@ const { spawnSync } = require("node:child_process");
 
 const script = path.join(__dirname, "..", "extras", "theme-designs.sh");
 const linux = process.platform === "linux";
+const MARK = "// lock-explorer: from a theme, not run until chosen";
 
 function home(files) {
   const dir = fs.mkdtempSync(path.join(os.homedir(), ".lock-theme-test-"));
@@ -36,8 +37,21 @@ check("add copies them once and keeps a file you already have", { "Shire.qml": "
   fs.writeFileSync(path.join(h.to, "Shire.qml"), "mine");
   assert.deepEqual(run(h, "add", "shire").lines, [path.join(h.to, "Moria.qml")]);
   assert.equal(fs.readFileSync(path.join(h.to, "Shire.qml"), "utf8"), "mine");
-  assert.equal(fs.readFileSync(path.join(h.to, "Moria.qml"), "utf8"), "new");
+  assert.equal(fs.readFileSync(path.join(h.to, "Moria.qml"), "utf8"), MARK + "\nnew");
   assert.deepEqual(run(h, "list", "shire").lines, []);
+});
+
+check("a copy runs only once trusted, and trust stays in the lock-designs folder", { "Shire.qml": "a\nb\n" }, (h) => {
+  const copy = path.join(h.to, "Shire.qml");
+  run(h, "add", "shire");
+  assert.equal(fs.readFileSync(copy, "utf8"), MARK + "\na\nb\n");
+  assert.equal(run(h, "trust", copy).code, 0);
+  assert.equal(fs.readFileSync(copy, "utf8"), "a\nb\n");
+  assert.equal(run(h, "trust", copy).code, 0);
+  assert.equal(fs.readFileSync(copy, "utf8"), "a\nb\n");
+  const outside = path.join(h.from, "Shire.qml");
+  assert.notEqual(run(h, "trust", outside).code, 0);
+  assert.notEqual(run(h, "trust", h.to + "/../lock-designs/Shire.qml").code, 0);
 });
 
 check("links, odd names and huge files in a theme are left alone", { "bad name.qml": "a", "Big.qml": "x".repeat(300000) }, (h) => {

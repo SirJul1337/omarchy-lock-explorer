@@ -95,6 +95,10 @@ Item {
   }
   readonly property bool isUserDesign: design && design.path ? true : false
   readonly property string userLocalPath: isUserDesign ? decodeURIComponent(String(design.path).replace(/^file:\/\//, "")) : ""
+  // A design copied from a theme and not chosen yet: its code is not run,
+  // here or in any preview. Classic stands in, with a note saying why.
+  readonly property bool untrusted: isUserDesign && design.untrusted === true
+  onUntrustedChanged: if (untrusted) rebuildUser(); else if (isUserDesign) { designFallback = false; userFile.reload() }
   property Item userItem: null
   readonly property Item item: userItem !== null ? userItem : loader.item
   readonly property bool ready: item !== null
@@ -304,6 +308,7 @@ Item {
   function rebuildUser() {
     if (userItem) { userItem.destroy(); userItem = null }
     if (!isUserDesign) return
+    if (untrusted) { loadError = ""; designFallback = true; return }
     try {
       var obj = Qt.createQmlObject(userFile.text(), userContainer, design.path)
       obj.anchors.fill = userContainer
@@ -341,6 +346,27 @@ Item {
     function onCapsProbeRequested() { host.capsProbeRequested() }
     function onLayoutSwitchRequested() { host.layoutSwitchRequested() }
     function onStillRequested() { if (host.holdStill) { stillFrame.scheduleUpdate(); host.stillReady = true } }
+  }
+
+  // Says why Classic is showing in place of a design copied from a theme.
+  Rectangle {
+    visible: host.untrusted && host.ready
+    z: 10
+    anchors.horizontalCenter: parent.horizontalCenter
+    anchors.top: parent.top
+    anchors.topMargin: Math.round(parent.height * 0.06)
+    width: untrustedNote.implicitWidth + 32
+    height: untrustedNote.implicitHeight + 16
+    radius: 4
+    color: Qt.rgba(0, 0, 0, 0.7)
+    Text {
+      id: untrustedNote
+      anchors.centerIn: parent
+      text: host.item && typeof host.item.tr === "function" ? host.item.tr("From your theme. Its code runs once you choose it.") : "From your theme. Its code runs once you choose it."
+      textFormat: Text.PlainText
+      color: "white"
+      font.pixelSize: Math.max(12, Math.round(host.height * 0.022))
+    }
   }
 
   // Last line of defense: if nothing rendered at all — the design AND the

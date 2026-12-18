@@ -1179,7 +1179,7 @@ Item {
   // current design that is not a favorite hands over to the first.
   function rotateDesign() {
     if (rotateDesigns === "off") return
-    var pool = favorites.filter(function(id) { return !!Designs.byId(id, root.userDesigns) })
+    var pool = favorites.filter(function(id) { var d = Designs.byId(id, root.userDesigns); return !!d && !d.untrusted })
     if (pool.length < 2) return
     var day = localDay()
     if (rotateDesigns === "day" && rotatedOn === day) return
@@ -1303,6 +1303,8 @@ Item {
   // whoever made the theme, so they are only offered: nothing is copied or
   // loaded until addThemeDesigns().
   readonly property string themeDesignsPath: pluginDir + "/extras/theme-designs.sh"
+  // The first line of every copy until it is chosen (theme-designs.sh).
+  readonly property string themeDesignMark: "// lock-explorer: from a theme, not run until chosen"
   property var themeDesignFiles: []
   signal themeDesignsAdded(string id)
 
@@ -1321,6 +1323,11 @@ Item {
   }
 
   Process {
+    id: themeTrustProc
+    onExited: root.rescanUserDesigns()
+  }
+
+  Process {
     id: themeDesignsListProc
     property bool again: false
     stdout: StdioCollector { id: themeDesignsListOut; waitForEnd: true }
@@ -1335,7 +1342,11 @@ Item {
     id: themeDesignsAddProc
     stdout: StdioCollector { id: themeDesignsAddOut; waitForEnd: true }
     onExited: {
-      var added = String(themeDesignsAddOut.text || "").split("\n").filter(function(l) { return l.length > 0 }).map(Designs.fromUserFile)
+      var added = String(themeDesignsAddOut.text || "").split("\n").filter(function(l) { return l.length > 0 }).map(function(p) {
+        var d = Designs.fromUserFile(p)
+        d.untrusted = true
+        return d
+      })
       var fresh = added.filter(function(d) { return !Designs.byId(d.id, root.userDesigns) })
       if (fresh.length > 0) {
         root.userDesigns = root.userDesigns.concat(fresh)
@@ -2929,6 +2940,22 @@ echo "$out"
   function setDesign(id, how) {
     var d = Designs.byId(String(id || ""), root.userDesigns)
     if (!d) return false
+    // Choosing a design from a theme is what lets its code run: drop the mark
+    // from the file, and from the list now so the lock does not wait on it.
+    if (d.untrusted) {
+      if (how === "turn" || (how && how !== "all")) return false
+      root.userDesigns = root.userDesigns.map(function(x) {
+        if (x.id !== d.id) return x
+        var y = Object.assign({}, x)
+        delete y.untrusted
+        y.description = Designs.fromUserFile(decodeURIComponent(x.path.replace(/^file:\/\//, ""))).description
+        return y
+      })
+      root.designsRevision += 1
+      themeTrustProc.command = Bounded.run([themeDesignsPath, "trust", decodeURIComponent(d.path.replace(/^file:\/\//, ""))], { deadline: 15, cap: 65536 })
+      themeTrustProc.running = true
+      logEvent("theme-design trusted " + d.id)
+    }
     designOverride = d.id
     var everywhere = how === "all"
     var map = followTheme && !how ? rememberThemeDesign(d.id) : null
@@ -4353,7 +4380,7 @@ echo "$out"
     // Files built on ClipDesign are tagged (with their clip file when it is
     // named inline) so they keep their animation flag and their video across
     // rescans.
-    command: Bounded.run(["bash", "-c", "for f in \"$0\"/*.qml; do [ -f \"$f\" ] || continue; c=$(grep -o 'clipName: \"[^\"]*\"' \"$f\" 2>/dev/null | head -1 | cut -d'\"' -f2); if [ -n \"$c\" ]; then printf '%s\\tclip\\t%s\\n' \"$f\" \"$c\"; elif grep -q ClipDesign \"$f\" 2>/dev/null; then printf '%s\\tclip\\n' \"$f\"; elif grep -q '// designer:1:' \"$f\" 2>/dev/null; then printf '%s\\tdesigner\\n' \"$f\"; else printf '%s\\n' \"$f\"; fi; done", root.userDesignsDir], { deadline: 30, cap: 1048576 })
+    command: Bounded.run(["bash", "-c", "for f in \"$0\"/*.qml; do [ -f \"$f\" ] || continue; c=$(grep -o 'clipName: \"[^\"]*\"' \"$f\" 2>/dev/null | head -1 | cut -d'\"' -f2); if [ -n \"$c\" ]; then printf '%s\\tclip\\t%s\\n' \"$f\" \"$c\"; elif grep -q ClipDesign \"$f\" 2>/dev/null; then printf '%s\\tclip\\n' \"$f\"; elif [ \"$(head -n 1 \"$f\" 2>/dev/null)\" = \"$1\" ]; then printf '%s\\tuntrusted\\n' \"$f\"; elif grep -q '// designer:1:' \"$f\" 2>/dev/null; then printf '%s\\tdesigner\\n' \"$f\"; else printf '%s\\n' \"$f\"; fi; done", root.userDesignsDir, root.themeDesignMark], { deadline: 30, cap: 1048576 })
     stdout: StdioCollector {
       waitForEnd: true
       onStreamFinished: {
@@ -4366,6 +4393,11 @@ echo "$out"
           if (parts.length > 1 && parts[1].trim() === "designer") {
             d.designer = true
             d.description = "Made in the designer"
+          }
+          // Copied from a theme and not chosen yet: LockHost will not run it.
+          if (parts.length > 1 && parts[1].trim() === "untrusted") {
+            d.untrusted = true
+            d.description = "From your theme · runs once you choose it"
           }
           if (parts.length > 2 && parts[2].trim().length > 0) d.clipFile = parts[2].trim()
           return d

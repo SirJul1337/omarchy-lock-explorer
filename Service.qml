@@ -1295,6 +1295,56 @@ Item {
 
   function rescanUserDesigns() {
     if (!userDesignsProc.running) userDesignsProc.running = true
+    rescanThemeDesigns()
+  }
+
+  // Lock screens the theme that is on brings along (extras/theme-designs.sh),
+  // by file name, the ones you already have left out. They are code from
+  // whoever made the theme, so they are only offered: nothing is copied or
+  // loaded until addThemeDesigns().
+  readonly property string themeDesignsPath: pluginDir + "/extras/theme-designs.sh"
+  property var themeDesignFiles: []
+  signal themeDesignsAdded(string id)
+
+  function rescanThemeDesigns() {
+    if (bootCurrentTheme.length === 0) { themeDesignFiles = []; return }
+    if (themeDesignsListProc.running) { themeDesignsListProc.again = true; return }
+    themeDesignsListProc.command = Bounded.run([themeDesignsPath, "list", bootCurrentTheme], { deadline: 15, cap: 65536 })
+    themeDesignsListProc.running = true
+  }
+
+  function addThemeDesigns() {
+    if (themeDesignFiles.length === 0 || bootCurrentTheme.length === 0 || themeDesignsAddProc.running) return false
+    themeDesignsAddProc.command = Bounded.run([themeDesignsPath, "add", bootCurrentTheme], { deadline: 30, cap: 65536 })
+    themeDesignsAddProc.running = true
+    return true
+  }
+
+  Process {
+    id: themeDesignsListProc
+    property bool again: false
+    stdout: StdioCollector { id: themeDesignsListOut; waitForEnd: true }
+    onExited: function(code) {
+      var list = code === 0 ? String(themeDesignsListOut.text || "").split("\n").filter(function(l) { return l.length > 0 }) : []
+      if (JSON.stringify(list) !== JSON.stringify(root.themeDesignFiles)) root.themeDesignFiles = list
+      if (again) { again = false; root.rescanThemeDesigns() }
+    }
+  }
+
+  Process {
+    id: themeDesignsAddProc
+    stdout: StdioCollector { id: themeDesignsAddOut; waitForEnd: true }
+    onExited: {
+      var added = String(themeDesignsAddOut.text || "").split("\n").filter(function(l) { return l.length > 0 }).map(Designs.fromUserFile)
+      var fresh = added.filter(function(d) { return !Designs.byId(d.id, root.userDesigns) })
+      if (fresh.length > 0) {
+        root.userDesigns = root.userDesigns.concat(fresh)
+        root.designsRevision += 1
+      }
+      if (added.length > 0) root.themeDesignsAdded(added[0].id)
+      root.logEvent("theme-designs added=" + added.length)
+      root.rescanUserDesigns()
+    }
   }
 
   // The clip designs' videos ship in <plugin>/videos; link any that are
@@ -2866,6 +2916,7 @@ echo "$out"
       root.bootCurrentTheme = /^[A-Za-z0-9._-]{1,64}$/.test(t) && t.indexOf("..") === -1 ? t : ""
       root.maybeResyncBoot()
       root.followThemeDesign()
+      root.rescanThemeDesigns()
     }
     onLoadFailed: root.bootCurrentTheme = ""
   }
@@ -4767,6 +4818,7 @@ echo "$out"
       readonly property string safePathsLib: root.safePathsLib
       readonly property int designsRevision: root.designsRevision
       readonly property var userDesigns: root.userDesigns
+      readonly property var themeDesignFiles: root.themeDesignFiles
       readonly property string backgroundPath: root.backgroundPath
       readonly property int backgroundVersion: root.backgroundVersion
       readonly property string avatarPath: root.avatarPath
@@ -4857,6 +4909,7 @@ echo "$out"
       signal designerDesignCreated(string id, string path)
       signal imagePicked(string path)
       signal clipDesignAdded(string id)
+      signal themeDesignsAdded(string id)
       signal bootResnapshotRequested(string designId, bool persist)
       signal exploreTabRequested(string tab)
       signal exploreViewRequested(string view)
@@ -4867,6 +4920,7 @@ echo "$out"
       function createDesignerDesign(content) { return root.createDesignerDesign(content) }
       function deleteDesign(id) { return root.deleteDesign(id) }
       function rescanUserDesigns() { return root.rescanUserDesigns() }
+      function addThemeDesigns() { return root.addThemeDesigns() }
       function reloadDesigns() { return root.reloadDesigns() }
       function rescanComponents() { return root.rescanComponents() }
       function saveComponent(slug, json) { return root.saveComponent(slug, json) }
@@ -4953,6 +5007,7 @@ echo "$out"
     root.designerDesignCreated.connect(api.designerDesignCreated)
     root.imagePicked.connect(api.imagePicked)
     root.clipDesignAdded.connect(api.clipDesignAdded)
+    root.themeDesignsAdded.connect(api.themeDesignsAdded)
     root.bootResnapshotRequested.connect(api.bootResnapshotRequested)
     root.exploreTabRequested.connect(api.exploreTabRequested)
     root.exploreViewRequested.connect(api.exploreViewRequested)
@@ -5479,6 +5534,10 @@ echo "$out"
     function reloadDesigns(): string {
       root.reloadDesigns()
       return "ok"
+    }
+
+    function addThemeDesigns(): string {
+      return root.addThemeDesigns() ? "ok" : "nothing-to-add"
     }
 
     function rescanDesigns(): string {

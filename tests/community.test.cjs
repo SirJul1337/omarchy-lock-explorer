@@ -14,7 +14,7 @@ const source = fs.readFileSync(path.join(root, "Designs.js"), "utf8").replace(/^
 const D = {};
 vm.runInNewContext(source + "\nthis.DESIGNS = DESIGNS; this.COMMUNITY = COMMUNITY; this.HIDDEN = HIDDEN;"
   + " this.CATEGORIES = CATEGORIES; this.community = community; this.stylings = stylings;"
-  + " this.animations = animations; this.seasonal = seasonal; this.COMMUNITY_GUIDE = COMMUNITY_GUIDE;", D);
+  + " this.animations = animations; this.seasonal = seasonal; this.COMMUNITY_GUIDE = COMMUNITY_GUIDE; this.navFor = navFor;", D);
 
 // What a design can do beyond drawing the lock screen, and how to spot it.
 // A community design that does one of these lists its key in `reviewed`,
@@ -112,6 +112,13 @@ test("community designs are in the catalog once, under Community only", () => {
     if (D.COMMUNITY.indexOf(d) === -1) assert.equal((d.tags || []).indexOf("community"), -1, `${d.id} is not a community design`);
   assert.match(D.COMMUNITY_GUIDE, /^https:\/\/github\.com\/.+\/COMMUNITY\.md$/);
   assert.ok(fs.existsSync(path.join(root, "COMMUNITY.md")));
+});
+
+// Opening the side panel on the design in use goes to the tab that lists it.
+test("every design opens under the nav that lists it", () => {
+  const navs = { styling: D.stylings(), animation: D.animations(), seasonal: D.seasonal(), community: D.community() };
+  for (const d of D.DESIGNS) assert.ok(navs[D.navFor(d)].indexOf(d) !== -1, `${d.id} is listed under ${D.navFor(d)}`);
+  assert.equal(D.navFor(null), "styling");
 });
 
 // The checker itself, on a made-up submission in a scratch directory.

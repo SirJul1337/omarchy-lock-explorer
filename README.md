@@ -42,6 +42,7 @@ omarchy-shell lock explore
 <tr><td align="center"><img src="media/designs/core.jpg" width="200" alt="Core"><br><sub>Core</sub></td><td align="center"><img src="media/designs/panel.jpg" width="200" alt="Panel"><br><sub>Panel</sub></td><td align="center"><img src="media/designs/statusline.jpg" width="200" alt="Statusline"><br><sub>Statusline</sub></td><td align="center"><img src="media/designs/blueprint.jpg" width="200" alt="Blueprint"><br><sub>Blueprint</sub></td></tr>
 <tr><td align="center"><img src="media/designs/ghosts.jpg" width="200" alt="Ghosts"><br><sub>Ghosts</sub></td><td align="center"><img src="media/designs/cobweb.jpg" width="200" alt="Cobweb"><br><sub>Cobweb</sub></td><td align="center"><img src="media/designs/receipt.jpg" width="200" alt="Receipt"><br><sub>Receipt</sub></td><td align="center"><img src="media/designs/metro.jpg" width="200" alt="Metro"><br><sub>Metro</sub></td></tr>
 <tr><td align="center"><img src="media/designs/seismograph.jpg" width="200" alt="Seismograph"><br><sub>Seismograph</sub></td><td align="center"><img src="media/designs/snowfall.jpg" width="200" alt="Snowfall"><br><sub>Snowfall</sub></td><td align="center"><img src="media/designs/fairylights.jpg" width="200" alt="Fairy Lights"><br><sub>Fairy Lights</sub></td><td align="center"><img src="media/designs/snowglobe.jpg" width="200" alt="Snow Globe"><br><sub>Snow Globe</sub></td></tr>
+<tr><td align="center"><img src="media/designs/bluescreen.jpg" width="200" alt="Blue Screen"><br><sub>Blue Screen</sub></td></tr>
 </table>
 
 Weather fetches from wttr.in (same location as the bar widget), Music reads MPRIS players, System shows uptime, memory, load and battery.
@@ -68,6 +69,11 @@ The **Community** tab in the explorer and the side panel holds lock screens made
 Omarchy, sent in as pull requests. Every one is read line by line and used as a real lock screen by
 a maintainer before it is merged, and ships with the plugin like the designs above, with its
 author's name on the card. Search finds them by name, tag or `@author`.
+
+<table>
+<tr><td align="center"><img src="media/designs/wordclock.jpg" width="200" alt="Word Clock"><br><sub>Word Clock by <a href="https://github.com/jgarza9788">@jgarza9788</a></sub></td><td align="center"><img src="media/designs/clockwall.jpg" width="200" alt="Clock Wall"><br><sub>Clock Wall by <a href="https://github.com/jgarza9788">@jgarza9788</a></sub></td><td align="center"><img src="media/designs/ringwordclock.jpg" width="200" alt="Ring Word Clock"><br><sub>Ring Word Clock by <a href="https://github.com/jgarza9788">@jgarza9788</a></sub></td><td align="center"><img src="media/designs/solclock.jpg" width="200" alt="SolClock"><br><sub>SolClock by <a href="https://github.com/jgarza9788">@jgarza9788</a></sub></td></tr>
+<tr><td align="center"><img src="media/designs/mazeclock.jpg" width="200" alt="Maze Clock"><br><sub>Maze Clock by <a href="https://github.com/jgarza9788">@jgarza9788</a></sub></td><td align="center"><img src="media/designs/lightspeed.jpg" width="200" alt="Lightspeed"><br><sub>Lightspeed by <a href="https://github.com/jgarza9788">@jgarza9788</a></sub></td><td align="center"><img src="media/designs/waves.jpg" width="200" alt="Waves"><br><sub>Waves by <a href="https://github.com/jgarza9788">@jgarza9788</a></sub></td></tr>
+</table>
 
 Built something in the designer you would like others to have? [COMMUNITY.md](COMMUNITY.md) walks
 through sending it in, from copying the file into `designs/` to the pull request. No code yet, only
@@ -593,6 +599,17 @@ omarchy-shell lock rescanDesigns        # pick up files added by hand
 
 Keep the `import "../plugins/io.github.sirjul1337.lock-explorer/designs"` line, that is where
 `DesignBase`, `PasswordField`, `LockInput`, `Wallpaper` and `Avatar` come from.
+
+A theme can bring lock screens of its own: `.qml` files in a `lock-designs` folder in the theme's
+repository. With such a theme on, the explorer sidebar shows "+ From your theme", which copies them
+to `~/.config/omarchy/lock-designs/` after asking once more. Nothing from a theme is copied or run
+before that, and a file of the same name you already have is left as it is. From the command line:
+
+```sh
+omarchy-shell lock addThemeDesigns
+```
+
+With "Design follows the theme" on in Settings, the design you pick then comes and goes with that theme.
 
 Your own video works as an unlock clip too: "+ New clip" in the explorer sidebar (or
 `omarchy-shell lock newClipDesign`) opens the file picker, copies the video to

@@ -70,6 +70,7 @@ var DESIGNS = [
   { id: "supernova", file: "Supernova.qml", name: "Supernova", description: "The Omarchy logo bursts out of a black hole", tags: ["dark", "fun"], anim: true },
   { id: "core", file: "Core.qml", name: "Core", description: "Type into the middle of the Omarchy logo", tags: ["dark", "minimal"], anim: true },
   { id: "panel", file: "Panel.qml", name: "Panel", description: "The Omarchy logo cut out of an accent panel", tags: ["cards", "type"], anim: true },
+  { id: "omxlock", file: "OmaPixel.qml", name: "Pixel Field", description: "Etched OMARCHY wordmark over a living pixel field, from OMX-LockScreen-LFS", tags: ["dark", "reactive", "fun"], anim: true },
   // clip: the design's video is held on its first frame while locked and plays
   // through as the unlock, see UnlockClip.qml. One clip per design.
   { id: "storm", file: "Storm.qml", name: "Storm", clip: true, description: "Calm ridge, the lightning is your unlock", tags: ["motion", "dark"], boot: true, bootKind: "clip", clipFile: "omarchy-storm.mp4", credit: "@yamzeight", anim: true },

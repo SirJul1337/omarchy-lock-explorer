@@ -26,7 +26,7 @@ https://github.com/SirJul1337/omarchy-lock-explorer/blob/main/COMMUNITY.md
 - [ ] Uses the network:
 - [ ] Reads files:
 - [ ] Opens links or other apps:
-- [ ] Ships a shader (`.frag` and `.qsb`):
+- [ ] Ships a shader (`.frag` and `.qsb`): <!-- The .frag goes in designs/shaders/ with a line in designs/shaders/build.sh; see designs/shaders/README.md. The maintainer rebuilds the .qsb with the pinned Qt, and the Shaders check fails until it matches that build. -->
 - [ ] Plays video or audio:
 
 ## New text on screen

@@ -1,0 +1,46 @@
+name: Shaders
+
+# Rebuilds every designs/shaders/*.frag with the pinned Qt qsb and fails if
+# the result is not byte for byte the committed .frag.qsb. The Qt version is
+# read from designs/shaders/build.sh, so the script and this run always use
+# the same one. The log lists the sha256 of every source and artifact.
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  shaders:
+    runs-on: ubuntu-latest
+    env:
+      AQT_VERSION: 3.3.0
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read the pinned Qt version
+        id: qt
+        run: echo "version=$(bash designs/shaders/build.sh version)" >> "$GITHUB_OUTPUT"
+      - name: Cache Qt shadertools
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/qt
+          key: qt-${{ steps.qt.outputs.version }}-linux_gcc_64-shadertools-aqt-${{ env.AQT_VERSION }}
+      - name: Install Qt shadertools
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          python3 -m venv "$RUNNER_TEMP/aqt"
+          "$RUNNER_TEMP/aqt/bin/pip" install -q "aqtinstall==$AQT_VERSION"
+          "$RUNNER_TEMP/aqt/bin/aqt" install-qt linux desktop "${{ steps.qt.outputs.version }}" linux_gcc_64 \
+            -m qtshadertools --archives qtbase icu -O "$RUNNER_TEMP/qt"
+      - name: Install the libraries qsb links against
+        run: sudo apt-get update -q && sudo apt-get install -qy libegl1 libgl1 libxkbcommon0
+      - name: Check the committed shaders
+        run: |
+          export QSB="$RUNNER_TEMP/qt/${{ steps.qt.outputs.version }}/gcc_64/bin/qsb"
+          sha256sum "$QSB"
+          bash designs/shaders/build.sh check
+      - name: sha256 of sources and artifacts
+        if: always()
+        run: sha256sum designs/shaders/*.frag designs/shaders/*.qsb

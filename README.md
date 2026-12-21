@@ -457,6 +457,18 @@ pointer move starts it again. On a lit screen the reader pauses after five misse
 the next key, click or pointer move brings it back. By hand:
 `omarchy-shell lock setFingerprintInDark off`.
 
+"Follow logind", off by default, lets `loginctl lock-session` lock the screen and
+`loginctl unlock-session` unlock it, the way GNOME and KDE do, and keeps logind's `LockedHint`
+in step with the lock however it was locked or unlocked. Devices and daemons that lock and unlock
+through logind, such as the immurok fingerprint key, work with it on. **The cost:** with it on,
+`loginctl unlock-session` releases the lock with no password, and any program running as you can
+call it, as can root and anyone polkit allows (other users need an administrator password by
+default). A script, an extension or a compromised app on your account can then unlock a locked
+screen. Off, the lock ignores logind completely and only your password, fingerprint, face or
+security key ends it. While it is on, a `gdbus monitor` runs that listens only for logind's own
+Lock and Unlock signals for this session, and nothing else. By hand:
+`omarchy-shell lock setFollowLogind on`, and `omarchy-shell lock followLogind` reports it.
+
 **Never** keeps the lock screen lit for the whole lock: video designs keep playing, and slow
 monitors are never re-blanked mid-wake on resume — the display was never off to begin with.
 

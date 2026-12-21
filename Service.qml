@@ -3184,8 +3184,9 @@ echo "$out"
   property bool clipUnlocking: false
   property bool unlockPlayback: false
   // Set only by finishUnlock, which only a successful password, fingerprint,
-  // face or security-key check reaches, or logind's Unlock with followLogind on; releaseLock drops the session lock
-  // for nothing else. A design says when its unlock clip is done, and a user
+  // face or security-key check reaches, or logind's own Unlock for this
+  // session with followLogind on; releaseLock drops the session lock for
+  // nothing else. A design says when its unlock clip is done, and a user
   // design is arbitrary QML: its word must never be enough on its own.
   property bool unlockAuthorized: false
   property bool previewClipPlaying: false
@@ -4459,24 +4460,49 @@ echo "$out"
 
   // followLogind: logind's Lock and Unlock for this session, from loginctl or
   // a device daemon such as immurok's. gdbus monitor subscribes to signals
-  // only, so it needs no rights beyond the user's own.
+  // only, so it needs no rights beyond the user's own. Only a whole line of
+  // the form gdbus prints for the session's own Lock or Unlock counts, never
+  // the same words inside another signal's arguments.
+  property bool logindWatchResting: false
   Process {
     id: logindWatch
-    running: root.followLogind
+    running: root.followLogind && !root.logindWatchResting
     command: Bounded.run(["bash", "-c", "p=$(busctl --system call org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager GetSession s auto | cut -d'\"' -f2) && [[ $p == /* ]] && exec gdbus monitor --system --dest org.freedesktop.login1 --object-path \"$p\""], { deadline: 0, line: 4096 })
+    // A hint left set by a shell that went away is put right on the next start.
+    onRunningChanged: if (running) root.syncLogindHint()
+    // Gone while the setting is still on (logind restarted, gdbus killed):
+    // look again after a pause that doubles up to five minutes.
+    onExited: function(code) {
+      if (!root.followLogind) return
+      root.logEvent("logind-watch: exited " + code)
+      root.logindWatchResting = true
+      logindWatchRetry.restart()
+    }
     stdout: SplitParser {
       onRead: function(line) {
-        var text = String(line)
-        if (text.indexOf(".Session.Lock (") >= 0) {
+        var m = /^\/org\/freedesktop\/login1\/session\/[A-Za-z0-9_]+: org\.freedesktop\.login1\.Session\.(Lock|Unlock) \(\)$/.exec(String(line))
+        if (!m) return
+        logindWatchRetry.interval = 5000
+        if (m[1] === "Lock") {
           if (root.lockRequested) return
           root.logEvent("logind-lock")
           root.beginLock()
-        } else if (text.indexOf(".Session.Unlock (") >= 0) {
+        } else {
           if (!root.lockRequested) return
           root.logEvent("logind-unlock")
           root.finishUnlock()
         }
       }
+    }
+  }
+
+  Timer {
+    id: logindWatchRetry
+    interval: 5000
+    repeat: false
+    onTriggered: {
+      interval = Math.min(interval * 2, 300000)
+      root.logindWatchResting = false
     }
   }
 
@@ -4486,7 +4512,12 @@ echo "$out"
   readonly property bool logindLocked: followLogind && lockRequested
   property int logindHintSent: -1
   onLogindLockedChanged: syncLogindHint()
-  onFollowLogindChanged: syncLogindHint()
+  onFollowLogindChanged: {
+    logindWatchRetry.stop()
+    logindWatchRetry.interval = 5000
+    logindWatchResting = false
+    syncLogindHint()
+  }
 
   function syncLogindHint() {
     var want = logindLocked ? 1 : 0

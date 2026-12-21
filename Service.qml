@@ -7,6 +7,7 @@ import qs.Commons
 import qs.Commons as Commons
 import "Designs.js" as Designs
 import "DisplayPower.js" as DisplayPower
+import "FingerprintProbe.js" as FingerprintProbe
 import "Bridge.js" as Bridge
 import "designs/Strings.js" as Strings
 import "designs/Bounded.js" as Bounded
@@ -3346,6 +3347,40 @@ echo "$out"
     if (!fingerprintCheckProc.running) fingerprintCheckProc.running = true
   }
 
+  // A probe that could not reach fprintd says nothing about the fingers, so
+  // the lock keeps what it knew and asks again, ever less often, for as long
+  // as it is up. Started before a suspend, a probe can be answered by fprintd
+  // on its way down or not yet back (#107): one still running at the resume
+  // is not taken as the answer, and the probe runs once more.
+  property int fingerprintProbeStreak: 0
+  property bool fingerprintProbeQueued: false
+  function reprobeFingerprint() {
+    fingerprintRecheckTimer.stop()
+    fingerprintProbeStreak = 0
+    if (fingerprintCheckProc.running) fingerprintProbeQueued = true
+    else fingerprintCheckProc.running = true
+  }
+
+  function applyFingerprintProbe(text) {
+    var answer = FingerprintProbe.classify(text)
+    if (answer === "unknown") {
+      if (fingerprintConfigured || !lockRequested) return
+      fingerprintProbeStreak += 1
+      var delay = FingerprintProbe.recheckDelay(fingerprintProbeStreak)
+      logEvent("fingerprint: probe unknown, retry in " + delay + "s")
+      fingerprintRecheckTimer.interval = delay * 1000
+      fingerprintRecheckTimer.restart()
+      return
+    }
+    fingerprintProbeStreak = 0
+    fingerprintRecheckTimer.stop()
+    fingerprintConfigured = answer === "yes"
+    // startFingerprint keeps to the dark-screen setting and the secure
+    // surface, so a reader found mid-lock starts the way a wake would.
+    if (lockRequested && fingerprintConfigured) startFingerprint()
+    else if (!fingerprintConfigured && fingerprintPam.active) fingerprintPam.abort()
+  }
+
   function refreshFaceStatus() {
     if (!faceCheckProc.running) faceCheckProc.running = true
   }
@@ -3384,6 +3419,8 @@ echo "$out"
     fingerprintAuthenticating = false
     fingerprintRetryTimer.stop()
     fingerprintMisses = 0
+    fingerprintRecheckTimer.stop()
+    fingerprintProbeStreak = 0
     clearFingerprintStatus()
     faceMisses = 0
     faceRetryTimer.stop()
@@ -3571,6 +3608,9 @@ echo "$out"
     resumeWake = inputBlocked
     if (!wakeProcess.running) wakePending = true
     runWake()
+    // A reader the lock has not found yet is looked for again now that
+    // fprintd is back, without waiting out a backoff from before the sleep.
+    if (!fingerprintConfigured) reprobeFingerprint()
   }
 
   function runBlank() {
@@ -4537,13 +4577,25 @@ echo "$out"
 
   Process {
     id: fingerprintCheckProc
-    command: Bounded.run(["bash", "-c", "if [[ -f /etc/pam.d/omarchy-lock-fingerprint ]] && command -v fprintd-list >/dev/null 2>&1 && fprintd-list \"$USER\" 2>/dev/null | grep -qi finger; then echo yes; else echo no; fi"], { deadline: 20, cap: 65536 })
+    // fprintd-list's own words, read by FingerprintProbe.classify: a grep for
+    // "finger" also took "has no fingers enrolled" as a yes, and an fprintd
+    // error as a firm no.
+    command: Bounded.run(["bash", "-c", "if [[ -f /etc/pam.d/omarchy-lock-fingerprint ]] && command -v fprintd-list >/dev/null 2>&1; then LC_ALL=C fprintd-list \"$USER\" 2>&1; else echo no; fi"], { deadline: 20, cap: 65536 })
     stdout: StdioCollector { id: fingerprintCheckStdout; waitForEnd: true }
     onExited: {
-      root.fingerprintConfigured = String(fingerprintCheckStdout.text || "").trim() === "yes"
-      if (root.lockRequested && root.fingerprintConfigured) root.startFingerprint()
-      else if (!root.fingerprintConfigured && fingerprintPam.active) fingerprintPam.abort()
+      if (root.fingerprintProbeQueued) {
+        root.fingerprintProbeQueued = false
+        Qt.callLater(function() { fingerprintCheckProc.running = true })
+        return
+      }
+      root.applyFingerprintProbe(fingerprintCheckStdout.text)
     }
+  }
+
+  Timer {
+    id: fingerprintRecheckTimer
+    repeat: false
+    onTriggered: if (root.lockRequested) root.refreshFingerprintStatus()
   }
 
   Process {

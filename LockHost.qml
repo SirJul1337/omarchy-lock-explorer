@@ -49,6 +49,10 @@ Item {
   // panel is off, and a laptop should not spend its battery on a picture
   // nobody can see.
   property bool screenAwake: true
+  // True once a lit lock has gone untouched for a while (see `omarchy-shell
+  // lock setAnimationPause`): the design holds still, the field keeps working.
+  // Only the lock surface sets it; previews never pause.
+  property bool animationsPaused: false
   property bool unlockPlayback: false
   property real clipSpeed: 1
   // 12-hour clocks with AM/PM, see `omarchy-shell lock setClockFormat`.
@@ -170,6 +174,7 @@ Item {
     if (it.videoPath !== undefined) it.videoPath = Qt.binding(function() { return host.videoPath })
     if (it.videoPlaying !== undefined) it.videoPlaying = Qt.binding(function() { return host.videoPlaying })
     if (it.screenAwake !== undefined) it.screenAwake = Qt.binding(function() { return host.screenAwake })
+    if (it.animationsPaused !== undefined) it.animationsPaused = Qt.binding(function() { return host.animationsPaused })
     if (it.unlockPlayback !== undefined) it.unlockPlayback = Qt.binding(function() { return host.unlockPlayback })
     if (it.clipSpeed !== undefined) it.clipSpeed = Qt.binding(function() { return host.clipSpeed })
     if (it.twelveHour !== undefined) it.twelveHour = Qt.binding(function() { return host.twelveHour })

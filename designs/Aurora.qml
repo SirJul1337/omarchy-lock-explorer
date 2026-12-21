@@ -26,11 +26,13 @@ DesignBase {
       x: -width * 0.2; y: -height * 0.3
       SequentialAnimation on x {
         loops: Animation.Infinite
+        paused: !lock.animating
         NumberAnimation { to: lock.width * 0.15; duration: 16000; easing.type: Easing.InOutSine }
         NumberAnimation { to: -b1.width * 0.2; duration: 16000; easing.type: Easing.InOutSine }
       }
       SequentialAnimation on y {
         loops: Animation.Infinite
+        paused: !lock.animating
         NumberAnimation { to: lock.height * 0.1; duration: 13000; easing.type: Easing.InOutSine }
         NumberAnimation { to: -b1.height * 0.3; duration: 13000; easing.type: Easing.InOutSine }
       }
@@ -42,11 +44,13 @@ DesignBase {
       x: lock.width * 0.6; y: lock.height * 0.4
       SequentialAnimation on x {
         loops: Animation.Infinite
+        paused: !lock.animating
         NumberAnimation { to: lock.width * 0.35; duration: 19000; easing.type: Easing.InOutSine }
         NumberAnimation { to: lock.width * 0.6; duration: 19000; easing.type: Easing.InOutSine }
       }
       SequentialAnimation on y {
         loops: Animation.Infinite
+        paused: !lock.animating
         NumberAnimation { to: lock.height * 0.65; duration: 15000; easing.type: Easing.InOutSine }
         NumberAnimation { to: lock.height * 0.4; duration: 15000; easing.type: Easing.InOutSine }
       }
@@ -58,11 +62,13 @@ DesignBase {
       x: lock.width * 0.2; y: lock.height * 0.7
       SequentialAnimation on x {
         loops: Animation.Infinite
+        paused: !lock.animating
         NumberAnimation { to: lock.width * 0.5; duration: 21000; easing.type: Easing.InOutSine }
         NumberAnimation { to: lock.width * 0.2; duration: 21000; easing.type: Easing.InOutSine }
       }
       SequentialAnimation on y {
         loops: Animation.Infinite
+        paused: !lock.animating
         NumberAnimation { to: lock.height * 0.3; duration: 17000; easing.type: Easing.InOutSine }
         NumberAnimation { to: lock.height * 0.7; duration: 17000; easing.type: Easing.InOutSine }
       }

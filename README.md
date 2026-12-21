@@ -419,6 +419,18 @@ A second after each wake the lock asks Hyprland which outputs are still powered 
 finds are listed as `darkAfterWake` in `omarchy-shell lock status` and logged as
 `wake: still dark: <outputs>`, so a panel that stays black after a wake shows up in the journal.
 
+A lock screen kept lit (Never above, a long blank delay, or the HDMI workaround) would keep an
+animated design drawing for as long as the lock lasts, and a heavy one holds most of a CPU core
+doing it. So after five minutes without a key press or pointer move the design holds still on the
+frame it shows and a video wallpaper settles on the still picture; the next key or move starts it
+again at once, and that key still goes into the password. The field, the clock, the cursor and the
+fingerprint, face and key status keep working throughout. The "Pause animations after" row under
+the blank delay picks 1m, 5m, 15m, 1h or Never. By hand: `omarchy-shell lock setAnimationPause
+900000` (milliseconds, 10000 to 86400000) or `setAnimationPause never`. It is saved on the plugin
+entry as `animationPauseMs`, and `omarchy-shell lock status` reports it as `animationPauseMs` and
+the current state as `animationsPaused`. A design of your own holds still with the rest as long as
+its animations run on `lock.animating`.
+
 The Settings tab also has a "Power buttons" row, off by default. On, the lock screen carries
 sleep, restart and shut down in the bottom right corner, each asking a second time before it
 happens — handy on a machine that otherwise can only be powered off by holding the button,

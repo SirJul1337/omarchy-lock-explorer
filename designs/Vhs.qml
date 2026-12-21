@@ -47,13 +47,16 @@ DesignBase {
   }
 
   Osd {
+    id: tapeState
     anchors.left: parent.left
     anchors.top: parent.top
     anchors.margins: Math.round(lock.height * 0.07)
     text: lock.rewinding ? "◀◀ REW" : "▮▮ PAUSE"
     SequentialAnimation on opacity {
       loops: Animation.Infinite
-      running: lock.visible
+      running: lock.animating
+      // Held still, the deck shows it is paused rather than blinking off.
+      onRunningChanged: if (!running) tapeState.opacity = 1
       NumberAnimation { from: 1; to: 1; duration: 900 }
       NumberAnimation { from: 1; to: 0; duration: 1 }
       NumberAnimation { from: 0; to: 0; duration: 500 }
@@ -125,7 +128,7 @@ DesignBase {
   Timer {
     interval: 17000
     repeat: true
-    running: lock.visible
+    running: lock.animating
     onTriggered: if (!tape.playing) tape.play("blip")
   }
 

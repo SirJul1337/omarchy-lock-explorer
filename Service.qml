@@ -136,6 +136,31 @@ Item {
   }
   readonly property int wakeInputGrace: wakeGraceOverride >= 0 ? wakeGraceOverride : configuredWakeGrace
 
+  // How long a lit lock screen can sit untouched before the design holds
+  // still. A display kept on (or blanked late) otherwise leaves a moving
+  // design running for hours in front of nobody, and a heavy one holds most
+  // of a core doing it. The next key or pointer move starts it again. 0 is
+  // never. Saved on the plugin entry as `animationPauseMs`.
+  readonly property int defaultAnimationPause: 300000
+  readonly property int minAnimationPause: 10000
+  readonly property int maxAnimationPause: 86400000
+  property int animationPauseOverride: -1
+  readonly property int configuredAnimationPause: {
+    var cfg = root.settingsConfig
+    var list = cfg && Array.isArray(cfg.plugins) ? cfg.plugins : []
+    for (var i = 0; i < list.length; i++) {
+      var entry = list[i]
+      if (entry && String(entry.id || "") === pluginId && entry.animationPauseMs !== undefined) {
+        var value = Math.round(Number(entry.animationPauseMs))
+        if (!isFinite(value)) return defaultAnimationPause
+        return value <= 0 ? 0 : Math.max(minAnimationPause, Math.min(maxAnimationPause, value))
+      }
+    }
+    return defaultAnimationPause
+  }
+  readonly property int animationPause: animationPauseOverride >= 0 ? animationPauseOverride : configuredAnimationPause
+  onAnimationPauseChanged: armAnimationPause()
+
   // When face unlock starts scanning on its own. "wake" (the default) scans
   // when a blanked or sleeping panel comes back -- a lid opened, a key
   // pressed -- but not when the screen is locked while you are sitting in
@@ -1237,6 +1262,24 @@ Item {
       writeEntry(current)
     }
     logEvent("wake-grace=" + value)
+    return true
+  }
+
+  // Milliseconds, or "never" / "off" / 0 for a design that never holds still.
+  function setAnimationPause(ms) {
+    var text = String(ms === undefined ? "" : ms).trim().toLowerCase()
+    var value = text === "never" || text === "off" ? 0 : Math.round(Number(text))
+    if (text.length === 0 || !isFinite(value) || value < 0 || value > maxAnimationPause) return false
+    if (value > 0 && value < minAnimationPause) return false
+
+    animationPauseOverride = value
+    if (shell && typeof shell.updateEntryInline === "function") {
+      var current = pluginEntry()
+      if (value === defaultAnimationPause) delete current.animationPauseMs
+      else current.animationPauseMs = value
+      writeEntry(current)
+    }
+    logEvent("animation-pause=" + value)
     return true
   }
 
@@ -3450,6 +3493,7 @@ echo "$out"
     lockedAt = Date.now()
     lastFaceRound = 0
     armBlankTimer()
+    armAnimationPause()
     logEvent("lock-requested")
     queueSessionLock()
 
@@ -3553,6 +3597,22 @@ echo "$out"
     idleBlankTimer.restart()
   }
 
+  // Any key, click or pointer move on the lock comes through runWake, so the
+  // countdown starts over there and the design moves again at once; the key
+  // itself still goes on into the field. Nothing counts down behind a dark
+  // panel, which already holds the design still, or once the lock is gone.
+  property bool animationsPaused: false
+  function armAnimationPause() {
+    if (animationsPaused) logEvent("animations-resumed")
+    animationsPaused = false
+    if (lockRequested && !screenBlanked && animationPause > 0) {
+      animationPauseTimer.armedAt = Date.now()
+      animationPauseTimer.restart()
+    } else {
+      animationPauseTimer.stop()
+    }
+  }
+
   function runWake() {
     var wasBlanked = screenBlanked
     screenBlanked = false
@@ -3593,6 +3653,7 @@ echo "$out"
       }
     }
     if (lockRequested) armBlankTimer()
+    armAnimationPause()
   }
 
   // A lock that comes back from suspend comes back lit and ready to type,
@@ -3623,6 +3684,7 @@ echo "$out"
     // Nothing to authenticate to while the panel is dark: drop the scan and
     // let go of the camera until it comes back.
     if (screenBlanked) stopFace()
+    if (screenBlanked) armAnimationPause()
     // A reader kept listening in the dark starts over there, even one that
     // paused on misses while the panel was lit.
     if (screenBlanked && fingerprintInDark && lockRequested && fingerprintConfigured) {
@@ -4082,8 +4144,9 @@ echo "$out"
           loadBackground: root.locked
           passwordText: root.enteredPassword
           videoPath: root.videoPath
-          videoPlaying: root.locked && !root.screenBlanked
+          videoPlaying: root.locked && !root.screenBlanked && !root.animationsPaused
           screenAwake: !root.screenBlanked
+          animationsPaused: root.animationsPaused
           unlockPlayback: root.unlockPlayback && root.showsInput(lockSurface.screen)
           clipSpeed: root.clipSpeed
           twelveHour: root.twelveHour
@@ -4849,6 +4912,25 @@ echo "$out"
   }
 
   Timer {
+    id: animationPauseTimer
+    interval: Math.max(1, root.animationPause)
+    repeat: false
+    property double armedAt: 0
+    onTriggered: {
+      // Frozen through a suspend it fires on resume, under whoever just woke
+      // the machine: start over instead, as the blank timer does.
+      if (Date.now() - armedAt > interval + 2000) {
+        root.armAnimationPause()
+        return
+      }
+      if (root.lockRequested && !root.screenBlanked && root.animationPause > 0) {
+        root.animationsPaused = true
+        root.logEvent("animations-paused")
+      }
+    }
+  }
+
+  Timer {
     id: sessionLockStabilizeTimer
     interval: 500
     repeat: false
@@ -4955,6 +5037,8 @@ echo "$out"
       readonly property int defaultBlankDelay: root.defaultBlankDelay
       readonly property int wakeGrace: root.wakeInputGrace
       readonly property int defaultWakeGrace: root.defaultWakeGrace
+      readonly property int animationPause: root.animationPause
+      readonly property int defaultAnimationPause: root.defaultAnimationPause
       readonly property bool powerActions: root.powerActions
       readonly property bool mediaControls: root.mediaControls
       readonly property bool followTheme: root.followTheme
@@ -5063,6 +5147,7 @@ echo "$out"
       function setUnlockDuration(ms) { return root.setUnlockDuration(ms) }
       function setBlankDelay(ms) { return root.setBlankDelay(ms) }
       function setWakeGrace(ms) { return root.setWakeGrace(ms) }
+      function setAnimationPause(ms) { return root.setAnimationPause(ms) }
       function setFaceStart(value) { return root.setFaceStart(value) }
       function setPowerActions(value) { return root.setPowerActions(value) }
       function setMediaControls(value) { return root.setMediaControls(value) }
@@ -5264,6 +5349,8 @@ echo "$out"
         shadowedBy: root.shadowingDirs,
         rivalLockPlugins: root.rivalLockPlugins,
         wakeGraceMs: root.wakeInputGrace,
+        animationPauseMs: root.animationPause,
+        animationsPaused: root.animationsPaused,
         darkAfterWake: root.darkAfterWake,
         faceStart: root.faceStart,
         powerActions: root.powerActions,
@@ -5337,6 +5424,12 @@ echo "$out"
 
     function setBlankDelay(value: string): string {
       return root.setBlankDelay(value) ? "ok" : "invalid-value"
+    }
+
+    // Milliseconds of no key or pointer move before the design holds still
+    // (10000 to 86400000), or never.
+    function setAnimationPause(value: string): string {
+      return root.setAnimationPause(value) ? "ok" : "invalid-value"
     }
 
     function powerActions(): string {

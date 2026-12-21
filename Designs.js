@@ -108,6 +108,7 @@ var COMMUNITY = [
   { id: "mazeclock", file: "MazeClock.qml", name: "Maze Clock", description: "A maze builds itself and then solves itself around the time", tags: ["community", "clock", "fun"], author: "jgarza9788", pr: 80, anim: true },
   { id: "lightspeed", file: "Lightspeed.qml", name: "Lightspeed", description: "Stars stretch into streaks as you type", tags: ["community", "reactive", "dark", "fun"], author: "jgarza9788", pr: 80, anim: true, reviewed: ["shaders"] },
   { id: "waves", file: "Waves.qml", name: "Waves", description: "Slow silk ribbons in your theme colors that swell as you type", tags: ["community", "dark", "reactive"], author: "jgarza9788", pr: 80, anim: true, reviewed: ["shaders"] },
+  { id: "pixelfield", file: "PixelField.qml", name: "Pixel Field", description: "The OMARCHY wordmark etched over a pixel field that ripples as you type", tags: ["community", "reactive", "fun"], author: "shidesheng", pr: 106, anim: true, reviewed: ["files"] },
 ]
 DESIGNS = DESIGNS.concat(COMMUNITY)
 

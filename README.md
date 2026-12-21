@@ -72,7 +72,7 @@ author's name on the card. Search finds them by name, tag or `@author`.
 
 <table>
 <tr><td align="center"><img src="media/designs/wordclock.jpg" width="200" alt="Word Clock"><br><sub>Word Clock by <a href="https://github.com/jgarza9788">@jgarza9788</a></sub></td><td align="center"><img src="media/designs/clockwall.jpg" width="200" alt="Clock Wall"><br><sub>Clock Wall by <a href="https://github.com/jgarza9788">@jgarza9788</a></sub></td><td align="center"><img src="media/designs/ringwordclock.jpg" width="200" alt="Ring Word Clock"><br><sub>Ring Word Clock by <a href="https://github.com/jgarza9788">@jgarza9788</a></sub></td><td align="center"><img src="media/designs/solclock.jpg" width="200" alt="SolClock"><br><sub>SolClock by <a href="https://github.com/jgarza9788">@jgarza9788</a></sub></td></tr>
-<tr><td align="center"><img src="media/designs/mazeclock.jpg" width="200" alt="Maze Clock"><br><sub>Maze Clock by <a href="https://github.com/jgarza9788">@jgarza9788</a></sub></td><td align="center"><img src="media/designs/lightspeed.jpg" width="200" alt="Lightspeed"><br><sub>Lightspeed by <a href="https://github.com/jgarza9788">@jgarza9788</a></sub></td><td align="center"><img src="media/designs/waves.jpg" width="200" alt="Waves"><br><sub>Waves by <a href="https://github.com/jgarza9788">@jgarza9788</a></sub></td></tr>
+<tr><td align="center"><img src="media/designs/mazeclock.jpg" width="200" alt="Maze Clock"><br><sub>Maze Clock by <a href="https://github.com/jgarza9788">@jgarza9788</a></sub></td><td align="center"><img src="media/designs/lightspeed.jpg" width="200" alt="Lightspeed"><br><sub>Lightspeed by <a href="https://github.com/jgarza9788">@jgarza9788</a></sub></td><td align="center"><img src="media/designs/waves.jpg" width="200" alt="Waves"><br><sub>Waves by <a href="https://github.com/jgarza9788">@jgarza9788</a></sub></td><td align="center"><img src="media/designs/pixelfield.jpg" width="200" alt="Pixel Field"><br><sub>Pixel Field by <a href="https://github.com/shidesheng">@shidesheng</a></sub></td></tr>
 </table>
 
 Built something in the designer you would like others to have? [COMMUNITY.md](COMMUNITY.md) walks
@@ -816,6 +816,10 @@ QEMU packages listed above and never touch the host.
 The unlock clips that ship with the clip designs — Storm, Eyes and River — were made by
 [@yamzeight](https://x.com/yamzeight) on X and are included with his permission. Credit is
 also shown on the cards in the explorer.
+
+Pixel Field is adapted from [OMX-LockScreen-LFS](https://github.com/linuxfruitsaladai/OMX-LockScreen-LFS)
+by LinuxFruitSalad-HAZK (MIT, see `designs/OMX-LockScreen-LFS.LICENSE`), which draws on the hero of
+[omarchy.org](https://omarchy.org).
 
 ## License
 

@@ -2832,6 +2832,7 @@ Item {
                   explorer: root
                   label: root.tr("Follow logind")
                   help: root.tr("loginctl lock-session and unlock-session lock and unlock the screen, and so do devices that use them, such as a fingerprint key.")
+                        + " " + root.tr("Any program running as you can then unlock the screen without a password.")
                   options: root.onOffOptions
                   current: root.followLogind ? "on" : "off"
                   onPicked: function(id) { root.setFollowLogind(id === "on") }

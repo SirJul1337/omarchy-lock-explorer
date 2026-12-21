@@ -487,7 +487,9 @@ Item {
   // LockedHint says when it is up. Devices that work through logind (the
   // immurok fingerprint key, for one) lock and unlock it then. Unlock-session
   // is open to the user's own processes and to whoever polkit lets in, which
-  // is why it is opt-in. Saved on the plugin entry as `followLogind`, only when on.
+  // is why it is opt-in, can only be switched on while unlocked, and only a
+  // lock that began with it on answers Unlock (logindUnlockArmed). Saved on
+  // the plugin entry as `followLogind`, only when on.
   property int followLogindOverride: -1
   readonly property bool configuredFollowLogind: pluginFlag("followLogind")
   readonly property bool followLogind: followLogindOverride >= 0 ? followLogindOverride === 1 : configuredFollowLogind
@@ -517,7 +519,13 @@ Item {
     if (name === "lockOnKeyRemoval") lockOnKeyRemovalOverride = on ? 1 : 0
     else if (name === "wakeOnKeyInsert") wakeOnKeyInsertOverride = on ? 1 : 0
     else if (name === "fingerprintDarkOff") fingerprintDarkOffOverride = on ? 1 : 0
-    else if (name === "followLogind") followLogindOverride = on ? 1 : 0
+    else if (name === "followLogind") {
+      // Only switched on while unlocked: a program running as the user must
+      // not be able to turn it on and then end the lock it is behind.
+      // Switching it off always works, and at once.
+      if (on && lockRequested) return false
+      followLogindOverride = on ? 1 : 0
+    }
     else return false
     if (shell && typeof shell.updateEntryInline === "function") {
       var current = pluginEntry()
@@ -3185,7 +3193,8 @@ echo "$out"
   property bool unlockPlayback: false
   // Set only by finishUnlock, which only a successful password, fingerprint,
   // face or security-key check reaches, or logind's own Unlock for this
-  // session with followLogind on; releaseLock drops the session lock for
+  // session ending a lock that began with followLogind on (logindUnlockArmed);
+  // releaseLock drops the session lock for
   // nothing else. A design says when its unlock clip is done, and a user
   // design is arbitrary QML: its word must never be enough on its own.
   property bool unlockAuthorized: false
@@ -3393,6 +3402,9 @@ echo "$out"
     strandedLock = false
     logEvent("lock-stranded: recovering")
     beginLock()
+    // A lock carried over from a shell that went away: nobody can say the
+    // setting was on when it began, so logind's Unlock does not end it.
+    logindUnlockArmed = false
   }
 
   function refreshBackground() {
@@ -3489,6 +3501,7 @@ echo "$out"
     fido2TouchMisses = 0
     authMode = "password"
     authModeSettled = false
+    logindUnlockArmed = false
   }
 
   function beginLock() {
@@ -3503,6 +3516,8 @@ echo "$out"
     inputBlocked = false
     inputUnblockTimer.stop()
     lockRequested = true
+    // logind's Unlock ends only a lock that began with followLogind on.
+    logindUnlockArmed = followLogind
     lockedAt = Date.now()
     lastFaceRound = 0
     armBlankTimer()
@@ -4464,6 +4479,12 @@ echo "$out"
   // the form gdbus prints for the session's own Lock or Unlock counts, never
   // the same words inside another signal's arguments.
   property bool logindWatchResting: false
+  // Set by beginLock to followLogind as it was when this lock began, cleared
+  // with the rest of the authentication state. Turning the setting on later
+  // (it is refused over IPC while locked, but the settings file can still
+  // change) does not make the lock already up answer logind's Unlock, nor
+  // does a lock recovered after the shell restarted.
+  property bool logindUnlockArmed: false
   Process {
     id: logindWatch
     running: root.followLogind && !root.logindWatchResting
@@ -4483,12 +4504,18 @@ echo "$out"
         var m = /^\/org\/freedesktop\/login1\/session\/[A-Za-z0-9_]+: org\.freedesktop\.login1\.Session\.(Lock|Unlock) \(\)$/.exec(String(line))
         if (!m) return
         logindWatchRetry.interval = 5000
+        // A line read after the setting went off counts for nothing.
+        if (!root.followLogind) return
         if (m[1] === "Lock") {
           if (root.lockRequested) return
           root.logEvent("logind-lock")
           root.beginLock()
         } else {
           if (!root.lockRequested) return
+          if (!root.logindUnlockArmed) {
+            root.logEvent("logind-unlock ignored: this lock is not armed for it")
+            return
+          }
           root.logEvent("logind-unlock")
           root.finishUnlock()
         }
@@ -5618,7 +5645,10 @@ echo "$out"
       return root.followLogind ? "on" : "off"
     }
 
+    // "locked": it is only switched on while the screen is unlocked.
     function setFollowLogind(value: string): string {
+      var on = value === "true" || value === "1" || value === "on"
+      if (on && root.lockRequested) return "locked"
       return root.setFollowLogind(value) ? "ok" : "invalid-value"
     }
 

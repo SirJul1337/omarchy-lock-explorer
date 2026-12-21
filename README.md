@@ -464,9 +464,13 @@ through logind, such as the immurok fingerprint key, work with it on. **The cost
 `loginctl unlock-session` releases the lock with no password, and any program running as you can
 call it, as can root and anyone polkit allows (other users need an administrator password by
 default). A script, an extension or a compromised app on your account can then unlock a locked
-screen. Off, the lock ignores logind completely and only your password, fingerprint, face or
-security key ends it. While it is on, a `gdbus monitor` runs that listens only for logind's own
-Lock and Unlock signals for this session, and nothing else. By hand:
+screen. It can only be switched on while the screen is unlocked (`setFollowLogind on` answers
+`locked` otherwise), and `unlock-session` ends a lock only if the setting was on when that lock
+began: turned on later, even in the settings file by hand, it applies from the next lock, and a
+lock picked up again after the shell restarted never follows `unlock-session`. Switching it off
+works at any time, at once. Off, the lock ignores logind completely and only your password,
+fingerprint, face or security key ends it. While it is on, a `gdbus monitor` runs that listens
+only for logind's own Lock and Unlock signals for this session, and nothing else. By hand:
 `omarchy-shell lock setFollowLogind on`, and `omarchy-shell lock followLogind` reports it.
 
 **Never** keeps the lock screen lit for the whole lock: video designs keep playing, and slow

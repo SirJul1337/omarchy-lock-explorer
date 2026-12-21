@@ -399,6 +399,20 @@ Item {
   readonly property int blankDelay: service ? service.blankDelay : 5000
   readonly property var blankPresets: [5000, 15000, 30000, 60000, 300000]
   readonly property int wakeGrace: service && service.wakeGrace !== undefined ? service.wakeGrace : 1000
+  readonly property int animationPause: service && service.animationPause !== undefined ? service.animationPause : 300000
+  function pauseLabel(ms) {
+    if (ms % 3600000 === 0) return ms / 3600000 + "h"
+    if (ms % 60000 === 0) return ms / 60000 + "m"
+    return Math.round(ms / 1000) + "s"
+  }
+  // A value set by hand that is none of these still shows, as its own choice.
+  readonly property var animationPauseOptions: {
+    var list = [60000, 300000, 900000, 3600000]
+    if (root.animationPause > 0 && list.indexOf(root.animationPause) === -1) list.push(root.animationPause)
+    list.sort(function(a, b) { return a - b })
+    return list.map(function(ms) { return { id: ms, name: root.pauseLabel(ms) } })
+      .concat([{ id: 0, name: root.tr("Never") }])
+  }
   readonly property bool powerActions: service && service.powerActions === true
   readonly property bool awayReport: !service || service.awayReport !== false
   readonly property bool lockOnKeyRemoval: service && service.lockOnKeyRemoval === true
@@ -1392,6 +1406,11 @@ Item {
   function setWakeGrace(ms) {
     if (!root.service || typeof root.service.setWakeGrace !== "function") return
     root.service.setWakeGrace(ms)
+  }
+
+  function setAnimationPause(ms) {
+    if (!root.service || typeof root.service.setAnimationPause !== "function") return
+    root.service.setAnimationPause(ms)
   }
 
   readonly property string inputMonitor: service && service.inputMonitor !== undefined ? String(service.inputMonitor) : "all"
@@ -2675,6 +2694,20 @@ Item {
                   options: [{ id: 0, name: root.tr("Off") }, { id: 500, name: "0.5s" }, { id: 1000, name: "1s" }, { id: 2000, name: "2s" }]
                   current: root.wakeGrace
                   onPicked: function(id) { root.setWakeGrace(id) }
+                }
+
+                // A lit lock left alone (Never above, or a long blank delay)
+                // otherwise keeps a moving design drawing for hours.
+                SettingRow {
+                  explorer: root
+                  label: root.tr("Pause animations after")
+                  help: root.animationPause === 0
+                        ? root.tr("The design keeps moving for as long as the lock screen is lit.")
+                        : root.tr("After %1 without a key or mouse move, the design holds still until the next one.")
+                            .arg(root.pauseLabel(root.animationPause))
+                  options: root.animationPauseOptions
+                  current: root.animationPause
+                  onPicked: function(id) { root.setAnimationPause(id) }
                 }
 
                 // Off by default: with it on, anyone at the machine can restart

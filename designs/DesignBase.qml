@@ -107,7 +107,12 @@ Item {
   // then rather than paint into a dark panel -- effects, canvases, loops.
   // The field keeps its focus through it, so a key still wakes the screen.
   property bool screenAwake: true
-  readonly property bool animating: screenAwake && visible
+  // True while a lit lock has gone untouched for the animation pause: the
+  // design holds still on the frame it shows, and the next key or pointer
+  // move clears it. Only decoration reads it, through animating; the field,
+  // the clock and the sign-in status carry on.
+  property bool animationsPaused: false
+  readonly property bool animating: screenAwake && visible && !animationsPaused
 
   // Raised by the service instead of dropping the lock when the design is
   // built around a clip (see UnlockClip): the clip plays through and

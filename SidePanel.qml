@@ -210,6 +210,7 @@ BorderSurface {
           transformOrigin: Item.TopLeft
           enabled: false   // never let the preview's input steal keyboard focus
           LockHost {
+            userDesigns: side.explorer.userDesigns
             anchors.fill: parent
             designId: side.explorer.selectedDesign ? side.explorer.selectedDesign.id : side.explorer.activeDesignId
             revision: side.service ? side.service.designsRevision : 0
@@ -514,6 +515,7 @@ BorderSurface {
               asynchronous: true
               active: row.wanted
               sourceComponent: LockHost {
+                userDesigns: side.explorer.userDesigns
                 stillTextureSize: Qt.size(Math.max(1, Math.round(side.screenWidth * side.rowFit)), Math.max(1, Math.round(side.screenHeight * side.rowFit)))
                 designId: row.modelData.id
                 revision: side.service ? side.service.designsRevision : 0

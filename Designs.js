@@ -70,7 +70,6 @@ var DESIGNS = [
   { id: "supernova", file: "Supernova.qml", name: "Supernova", description: "The Omarchy logo bursts out of a black hole", tags: ["dark", "fun"], anim: true },
   { id: "core", file: "Core.qml", name: "Core", description: "Type into the middle of the Omarchy logo", tags: ["dark", "minimal"], anim: true },
   { id: "panel", file: "Panel.qml", name: "Panel", description: "The Omarchy logo cut out of an accent panel", tags: ["cards", "type"], anim: true },
-  { id: "omxlock", file: "OmaPixel.qml", name: "Pixel Field", description: "Etched OMARCHY wordmark over a living pixel field, from OMX-LockScreen-LFS", tags: ["dark", "reactive", "fun"], anim: true },
   // clip: the design's video is held on its first frame while locked and plays
   // through as the unlock, see UnlockClip.qml. One clip per design.
   { id: "storm", file: "Storm.qml", name: "Storm", clip: true, description: "Calm ridge, the lightning is your unlock", tags: ["motion", "dark"], boot: true, bootKind: "clip", clipFile: "omarchy-storm.mp4", credit: "@yamzeight", anim: true },
@@ -109,6 +108,7 @@ var COMMUNITY = [
   { id: "mazeclock", file: "MazeClock.qml", name: "Maze Clock", description: "A maze builds itself and then solves itself around the time", tags: ["community", "clock", "fun"], author: "jgarza9788", pr: 80, anim: true },
   { id: "lightspeed", file: "Lightspeed.qml", name: "Lightspeed", description: "Stars stretch into streaks as you type", tags: ["community", "reactive", "dark", "fun"], author: "jgarza9788", pr: 80, anim: true, reviewed: ["shaders"] },
   { id: "waves", file: "Waves.qml", name: "Waves", description: "Slow silk ribbons in your theme colors that swell as you type", tags: ["community", "dark", "reactive"], author: "jgarza9788", pr: 80, anim: true, reviewed: ["shaders"] },
+  { id: "pixelfield", file: "PixelField.qml", name: "Pixel Field", description: "The OMARCHY wordmark etched over a pixel field that ripples as you type", tags: ["community", "reactive", "fun"], author: "shidesheng", pr: 106, anim: true, reviewed: ["files"] },
 ]
 DESIGNS = DESIGNS.concat(COMMUNITY)
 

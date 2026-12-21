@@ -17,7 +17,7 @@ vm.runInNewContext(read("designs/Bounded.js").replace(/^\.pragma library\s*/, ""
 
 // The watchers: they run as long as the lock or the explorer wants them, so
 // no deadline, but a cap on every line they send.
-const watchers = new Set(["fido2HotplugWatch", "keyEventWatch"]);
+const watchers = new Set(["fido2HotplugWatch", "keyEventWatch", "logindWatch"]);
 
 const qmlFiles = () => ["Service.qml", "Explorer.qml", "LockHost.qml", "ExplorerHost.qml", "SidePanel.qml"]
   .concat(fs.readdirSync(path.join(root, "designs")).filter((f) => f.endsWith(".qml")).map((f) => "designs/" + f))

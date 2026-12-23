@@ -240,6 +240,7 @@ Item {
     return false
   }
   readonly property bool keepDisplayOn: keepDisplayOnOverride >= 0 ? keepDisplayOnOverride === 1 : configuredKeepDisplayOn
+  onKeepDisplayOnChanged: if (keepDisplayOn && softBlanked) runWake()
 
   // Some monitors drop off the bus when DPMS turns them off (a lone DisplayPort
   // panel on NVIDIA, issue #34). With no output left while the session lock is
@@ -258,7 +259,10 @@ Item {
   onDisplayBlankingSuppressedChanged: {
     // The one-shot blank timer may already have fired while HDMI was present.
     // Start a fresh delay on disconnect (or when the option is turned off).
-    if (lockRequested && !displayBlankingSuppressed) armBlankTimer()
+    if (lockRequested && !displayBlankingSuppressed) {
+      if (softBlanked) runWake()
+      else armBlankTimer()
+    }
   }
 
   // Avatar picture for the designs that show the user. The chosen path lives on
@@ -3201,6 +3205,10 @@ echo "$out"
   property bool previewClipPlaying: false
   // Nothing should decode video into a screen that is switched off.
   property bool screenBlanked: false
+  // Pure-black curtain used when hardware DPMS blanking is suppressed (e.g.
+  // keepDisplaysOnWithHdmi or blankCrashed), so OLED/LCD screens do not stay
+  // lit all night while keeping the HDMI link alive.
+  property bool softBlanked: false
   // The layout being typed on, as a short code ("DK"), and whether that is
   // something other than a plain US keyboard. A password is typed blind, so a
   // layout switched since last time is invisible without this: the field shows
@@ -3515,6 +3523,7 @@ echo "$out"
     rotateDesign()
     cancelUnlockAnimation()
     resetAuthenticationState()
+    softBlanked = false
     inputBlocked = false
     inputUnblockTimer.stop()
     lockRequested = true
@@ -3644,8 +3653,10 @@ echo "$out"
   }
 
   function runWake() {
-    var wasBlanked = screenBlanked
+    var wasBlanked = screenBlanked || softBlanked
+    var wasSoftBlanked = softBlanked && !screenBlanked
     screenBlanked = false
+    softBlanked = false
     // A panel coming back is the moment to look: the lid just opened, or
     // somebody touched the machine. Locking with the screen already on is
     // not, unless the setting says otherwise.
@@ -3665,8 +3676,13 @@ echo "$out"
       fingerprintMisses = 0
       Qt.callLater(startFingerprint)
     }
-    // Failsafe: a wake that never exits must not leave the field inert.
-    if (inputBlocked && !inputUnblockTimer.running) {
+    if (wasSoftBlanked && inputBlocked) {
+      // The panel stayed physically lit behind the black curtain, so absorb
+      // only the waking keystroke and unlock typing on the next event tick.
+      inputUnblockTimer.stop()
+      Qt.callLater(function() { if (!root.screenBlanked && !root.softBlanked) root.inputBlocked = false })
+    } else if (inputBlocked && !inputUnblockTimer.running) {
+      // Failsafe: a wake that never exits must not leave the field inert.
       inputUnblockTimer.interval = 3000
       inputUnblockTimer.restart()
     }
@@ -3707,17 +3723,22 @@ echo "$out"
   function runBlank() {
     if (keepDisplayOn) return
     screenBlanked = !displayBlankingSuppressed
-    inputBlocked = screenBlanked
+    softBlanked = displayBlankingSuppressed
+    inputBlocked = screenBlanked || softBlanked
     inputUnblockTimer.stop()
     wakePending = true
     wakeAfterBlank = false
     // Nothing to authenticate to while the panel is dark: drop the scan and
     // let go of the camera until it comes back.
-    if (screenBlanked) stopFace()
+    if (screenBlanked || softBlanked) stopFace()
     if (screenBlanked) armAnimationPause()
+    if (softBlanked) {
+      animationPauseTimer.stop()
+      animationsPaused = true
+    }
     // A reader kept listening in the dark starts over there, even one that
     // paused on misses while the panel was lit.
-    if (screenBlanked && fingerprintInDark && lockRequested && fingerprintConfigured) {
+    if ((screenBlanked || softBlanked) && fingerprintInDark && lockRequested && fingerprintConfigured) {
       fingerprintMisses = 0
       Qt.callLater(startFingerprint)
     }
@@ -3769,7 +3790,7 @@ echo "$out"
     // Unless the reader is to keep listening in the dark, a round behind a
     // dark panel only claims the reader and resets it. Blanking stops the
     // rounds; the wake starts a fresh one.
-    if (screenBlanked && !fingerprintInDark) return
+    if ((screenBlanked || softBlanked) && !fingerprintInDark) return
     if (fingerprintPam.active || fingerprintAuthenticating) return
 
     fingerprintAuthenticating = true
@@ -3786,7 +3807,7 @@ echo "$out"
     // that round says nothing about who is in front of the screen now.
     if (result === PamResult.Success) {
       finishUnlock()
-    } else if (!screenBlanked) {
+    } else if (!screenBlanked && !softBlanked) {
       fingerprintMissed()
     } else if (fingerprintInDark && fingerprintConfigured) {
       // Nobody can be counted as missing in the dark: keep listening.
@@ -3795,7 +3816,7 @@ echo "$out"
   }
 
   function fingerprintMissed() {
-    if (!lockRequested || !fingerprintConfigured || screenBlanked) return
+    if (!lockRequested || !fingerprintConfigured || screenBlanked || softBlanked) return
     fingerprintMisses += 1
     if (fingerprintMisses < fingerprintRetryLimit) fingerprintRetryTimer.restart()
     else logEvent("fingerprint-paused after " + fingerprintMisses + " misses")
@@ -3808,7 +3829,7 @@ echo "$out"
     if (!lockRequested || !sessionLock.secure || !faceConfigured) return
     // "off" stops the automatic rounds, not the face button or Enter on an
     // empty field, which come through retryFace.
-    if (screenBlanked) return
+    if (screenBlanked || softBlanked) return
     if (facePam.active || faceAuthenticating) return
 
     faceAuthenticating = true
@@ -3842,7 +3863,7 @@ echo "$out"
     if (!lockRequested) return
     // A result from a round the blanking cut short says nothing about who is
     // in front of the screen now.
-    if (screenBlanked) return
+    if (screenBlanked || softBlanked) return
     if (result === PamResult.Success) {
       finishUnlock()
     } else {
@@ -3851,7 +3872,7 @@ echo "$out"
   }
 
   function faceMissed() {
-    if (!lockRequested || !faceConfigured || screenBlanked) return
+    if (!lockRequested || !faceConfigured || screenBlanked || softBlanked) return
     faceMisses += 1
     if (faceMisses < faceRetryLimit) faceRetryTimer.restart()
     else logEvent("face-paused after " + faceMisses + " misses")
@@ -3911,7 +3932,7 @@ echo "$out"
     if (!lockRequested || !sessionLock.secure) return
     if (!fido2Active || !fido2Configured || fido2Exhausted) return
     if (fido2Pam.active || fido2Authenticating) return
-    if (screenBlanked) return
+    if (screenBlanked || softBlanked) return
     if (!fido2TokenPresent) {
       fido2Status = t("No security key found")
       return
@@ -4001,7 +4022,7 @@ echo "$out"
     // A result from a round the blanking cut short says nothing about who is
     // in front of the screen now, and waking the panel to report it would
     // light the lock up for no one.
-    if (screenBlanked) {
+    if (screenBlanked || softBlanked) {
       fido2Status = ""
       logEvent("fido2-round dropped, screen dark")
       return
@@ -4175,7 +4196,7 @@ echo "$out"
           loadBackground: root.locked
           passwordText: root.enteredPassword
           videoPath: root.videoPath
-          videoPlaying: root.locked && !root.screenBlanked && !root.animationsPaused
+          videoPlaying: root.locked && !root.screenBlanked && !root.softBlanked && !root.animationsPaused
           screenAwake: !root.screenBlanked
           animationsPaused: root.animationsPaused
           unlockPlayback: root.unlockPlayback && root.showsInput(lockSurface.screen)
@@ -4201,6 +4222,47 @@ echo "$out"
           onFido2Requested: root.requestFido2()
           onPasswordRequested: root.setAuthMode("password")
           onSubmitFido2Pin: function(pin) { root.submitFido2Pin(pin) }
+        }
+      }
+
+      // Pure-black OLED-safe blackout curtain used when hardware DPMS sleep is
+      // suppressed. Keeps keyboard focus on LockHost underneath while hiding
+      // the cursor and waking on any key, click, scroll or pointer move.
+      Rectangle {
+        id: softBlankCurtain
+        anchors.fill: parent
+        z: 100
+        color: "#000000"
+        opacity: root.softBlanked ? 1 : 0
+        visible: opacity > 0
+        Behavior on opacity {
+          NumberAnimation {
+            duration: root.motionReduced ? 0 : (root.softBlanked ? 600 : 120)
+            easing.type: Easing.OutCubic
+          }
+        }
+
+        MouseArea {
+          anchors.fill: parent
+          enabled: root.softBlanked
+          hoverEnabled: true
+          acceptedButtons: Qt.AllButtons
+          cursorShape: Qt.BlankCursor
+          property real lastX: -1
+          property real lastY: -1
+          onEnabledChanged: { lastX = -1; lastY = -1 }
+          onPressed: root.runWake()
+          onWheel: root.runWake()
+          onPositionChanged: function(mouse) {
+            if (lastX < 0 || lastY < 0) {
+              lastX = mouse.x
+              lastY = mouse.y
+              return
+            }
+            if (Math.abs(mouse.x - lastX) > 4 || Math.abs(mouse.y - lastY) > 4) {
+              root.runWake()
+            }
+          }
         }
       }
     }
@@ -4460,7 +4522,7 @@ echo "$out"
         var text = String(line)
         var added = text.indexOf(" add ") >= 0
         if (!added && text.indexOf(" remove ") < 0) return
-        if (added && root.wakeOnKeyInsert && root.screenBlanked) keyInsertSettle.restart()
+        if (added && root.wakeOnKeyInsert && (root.screenBlanked || root.softBlanked)) keyInsertSettle.restart()
         else fido2HotplugSettle.restart()
       }
     }
@@ -4845,7 +4907,7 @@ echo "$out"
       // reconnecting would otherwise light the lock for nobody. The watcher
       // sees removals while dark too, so a key that left is known as gone.
       // runWake clears screenBlanked, so the round below can start.
-      if (keyInsert && root.lockRequested && root.screenBlanked
+      if (keyInsert && root.lockRequested && (root.screenBlanked || root.softBlanked)
           && !wasPresent && root.fido2TokenPresent) {
         root.logEvent("wake-on-key-insert")
         root.runWake()
@@ -4926,7 +4988,7 @@ echo "$out"
       wakeCheckTimer.restart()
       var grace = root.resumeWake ? 0 : root.wakeInputGrace
       root.resumeWake = false
-      if (!root.inputBlocked || root.screenBlanked) return
+      if (!root.inputBlocked || root.screenBlanked || root.softBlanked) return
       inputUnblockTimer.interval = grace
       inputUnblockTimer.restart()
     }
@@ -4978,7 +5040,7 @@ echo "$out"
   Timer {
     id: inputUnblockTimer
     repeat: false
-    onTriggered: if (!root.screenBlanked) root.inputBlocked = false
+    onTriggered: if (!root.screenBlanked && !root.softBlanked) root.inputBlocked = false
   }
 
   Process {
@@ -5492,6 +5554,7 @@ echo "$out"
         languageSetting: root.languageSetting,
         keepDisplayOn: root.keepDisplayOn,
         displayBlankingSuppressed: root.displayBlankingSuppressed,
+        softBlanked: root.softBlanked,
         unlocking: root.unlocking,
         clipDesign: root.designHasClip,
         clipUnlocking: root.clipUnlocking,

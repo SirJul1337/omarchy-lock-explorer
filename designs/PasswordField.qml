@@ -301,8 +301,8 @@ BorderSurface {
       SequentialAnimation on progress {
         running: faceScanLine.visible
         loops: Animation.Infinite
-        NumberAnimation { from: 0.26; to: 0.74; duration: Style.duration(280) }
-        NumberAnimation { from: 0.74; to: 0.26; duration: Style.duration(280) }
+        NumberAnimation { from: 0.26; to: 0.74; duration: 280 }
+        NumberAnimation { from: 0.74; to: 0.26; duration: 280 }
       }
     }
   }

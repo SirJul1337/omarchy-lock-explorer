@@ -18,6 +18,7 @@ Item {
   property int avatarVersion: 0
   property bool fingerprintConfigured: false
   property bool faceConfigured: false
+  property bool faceAuthenticating: false
   property bool fido2Configured: false
   property bool fido2Active: false
   property bool fido2Authenticating: false
@@ -149,6 +150,8 @@ Item {
     it.avatarVersion = Qt.binding(function() { return host.avatarVersion })
     it.fingerprintConfigured = Qt.binding(function() { return host.fingerprintConfigured })
     it.faceConfigured = Qt.binding(function() { return host.faceConfigured })
+    if (it.faceAuthenticating !== undefined) it.faceAuthenticating = Qt.binding(function() { return host.faceAuthenticating })
+    if (it.holdStill !== undefined) it.holdStill = Qt.binding(function() { return host.holdStill })
     it.fido2Configured = Qt.binding(function() { return host.fido2Configured })
     it.fido2Active = Qt.binding(function() { return host.fido2Active })
     it.fido2Authenticating = Qt.binding(function() { return host.fido2Authenticating })
@@ -281,6 +284,7 @@ Item {
     function onBatteryPercentChanged() { host.regrab() }
     function onOwnerMessageChanged() { host.regrab() }
     function onAuthenticatingPasswordChanged() { host.regrab() }
+    function onFaceAuthenticatingChanged() { host.regrab() }
     function onFingerprintStatusChanged() { host.regrab() }
     function onFido2StatusChanged() { host.regrab() }
     function onFido2ActiveChanged() { host.regrab() }

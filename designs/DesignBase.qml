@@ -14,6 +14,7 @@ Item {
   property int avatarVersion: 0
   property bool fingerprintConfigured: false
   property bool faceConfigured: false
+  property bool faceAuthenticating: false
   property bool fido2Configured: false
   property bool fido2Active: false
   // True only while pam_u2f has an assertion open. The field is inert then,
@@ -107,6 +108,7 @@ Item {
   // then rather than paint into a dark panel -- effects, canvases, loops.
   // The field keeps its focus through it, so a key still wakes the screen.
   property bool screenAwake: true
+  property bool holdStill: false
   // True while a lit lock has gone untouched for the animation pause: the
   // design holds still on the frame it shows, and the next key or pointer
   // move clears it. Only decoration reads it, through animating; the field,

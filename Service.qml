@@ -3495,6 +3495,8 @@ echo "$out"
     if (passwordPam.active) passwordPam.abort()
     if (fingerprintPam.active) fingerprintPam.abort()
     if (facePam.active) facePam.abort()
+    // An aborted round never reports back: left set, no later lock would scan.
+    faceAuthenticating = false
     abortFido2()
     fido2PinAttempts = 0
     fido2PinSubmitted = false

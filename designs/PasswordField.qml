@@ -30,6 +30,7 @@ BorderSurface {
   readonly property bool authIcons: lock ? lock.showAuthIcons !== false : true
   readonly property bool fingerprint: lock ? lock.fingerprintConfigured && authIcons : false
   readonly property bool face: lock ? lock.faceConfigured && authIcons : false
+  readonly property bool faceScanning: face && !snapshotBox && lock.faceAuthenticating === true && lock.screenAwake !== false
   readonly property bool fido2: lock ? lock.fido2Configured && authIcons : false
   readonly property bool fido2Active: lock ? lock.fido2Active : false
   readonly property bool revealed: lock ? lock.passwordVisible : false
@@ -282,9 +283,28 @@ BorderSurface {
     anchors.verticalCenter: parent.verticalCenter
     visible: field.face
     text: "󰱻"
-    color: field.mutedColor
+    color: field.faceScanning ? field.textColor : field.mutedColor
     font.family: Style.font.family
     font.pixelSize: Math.round(field.fieldFontSize * 1.1)
+
+    Rectangle {
+      id: faceScanLine
+      property real progress: 0.26
+      anchors.horizontalCenter: parent.horizontalCenter
+      y: Math.round(parent.height * progress - height / 2)
+      width: Math.round(parent.implicitWidth * 0.66)
+      height: 2
+      radius: 1
+      color: field.accentColor
+      visible: field.faceScanning && field.lock.holdStill !== true && !Style.reduceMotion
+
+      SequentialAnimation on progress {
+        running: faceScanLine.visible
+        loops: Animation.Infinite
+        NumberAnimation { from: 0.26; to: 0.74; duration: 280 }
+        NumberAnimation { from: 0.74; to: 0.26; duration: 280 }
+      }
+    }
   }
 
   // Lit while the key is the active factor, dim while it is merely enrolled.

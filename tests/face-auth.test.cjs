@@ -66,3 +66,11 @@ test("with both modules loaded, either one being ready is enough", () => {
   assert.equal(check({ pam: FACELOCK + GLANCE, ...facelock }), "yes");
   assert.equal(check({ pam: FACELOCK + GLANCE }), "no");
 });
+
+// An aborted PAM round never calls back, and startFace() returns early while
+// faceAuthenticating is set.
+test("a reset clears the scan it aborts, so the next lock can scan again", () => {
+  const service = fs.readFileSync(path.join(__dirname, "../Service.qml"), "utf8");
+  const reset = service.slice(service.indexOf("function resetAuthenticationState() {"), service.indexOf("function beginLock() {"));
+  assert.match(reset, /facePam\.abort\(\)[\s\S]*faceAuthenticating = false/);
+});

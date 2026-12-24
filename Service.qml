@@ -3495,6 +3495,8 @@ echo "$out"
     if (passwordPam.active) passwordPam.abort()
     if (fingerprintPam.active) fingerprintPam.abort()
     if (facePam.active) facePam.abort()
+    // An aborted round never reports back: left set, no later lock would scan.
+    faceAuthenticating = false
     abortFido2()
     fido2PinAttempts = 0
     fido2PinSubmitted = false
@@ -4157,6 +4159,7 @@ echo "$out"
           mediaControls: root.mediaControls && root.showsInput(lockSurface.screen)
           onPowerActionRequested: function(action) { root.runPowerAction(action) }
           faceConfigured: root.faceConfigured
+          faceAuthenticating: root.faceAuthenticating
           fido2Configured: root.fido2Configured
           fido2Active: root.fido2Active
           fido2Authenticating: root.fido2Authenticating

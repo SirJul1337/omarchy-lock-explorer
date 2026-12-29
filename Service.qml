@@ -4680,7 +4680,7 @@ echo "$out"
     interval: 400
     repeat: false
     onTriggered: {
-      if (!root.lockRequested || !root.screenBlanked) return
+      if (!root.lockRequested || (!root.screenBlanked && !root.softBlanked)) return
       root.keyInsertProbe = true
       root.refreshFido2Status()
     }

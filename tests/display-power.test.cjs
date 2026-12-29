@@ -55,3 +55,18 @@ test("the wake checks for outputs it left dark", () => {
   assert.match(svc, /DisplayPower\.darkOutputs\(wakeCheckOut\.text\)/);
   assert.match(svc, /darkAfterWake: root\.darkAfterWake/);
 });
+
+test("suppressed display blanking uses a pure-black soft curtain instead of leaving the lock lit", () => {
+  const fs = require("node:fs");
+  const svc = fs.readFileSync(require("node:path").join(__dirname, "..", "Service.qml"), "utf8");
+  assert.match(svc, /property bool softBlanked: false/);
+  assert.match(svc, /screenBlanked = !displayBlankingSuppressed\s*softBlanked = displayBlankingSuppressed/);
+  assert.match(svc, /id: softBlankCurtain[\s\S]{0,250}?color: "#000000"[\s\S]{0,600}?cursorShape: Qt\.BlankCursor/);
+  assert.match(svc, /softBlanked: root\.softBlanked/);
+  // Dark-panel guards treat the soft-blank curtain like a blanked screen so
+  // camera, fingerprint, and FIDO2 rounds do not keep firing behind it.
+  assert.match(svc, /function startFace\(\)[\s\S]{0,300}?if \(screenBlanked \|\| softBlanked\) return/);
+  assert.match(svc, /function startFingerprint\(\)[\s\S]{0,350}?if \(\(screenBlanked \|\| softBlanked\) && !fingerprintInDark\) return/);
+  assert.match(svc, /function startFido2\(\)[\s\S]{0,350}?if \(screenBlanked \|\| softBlanked\) return/);
+  assert.match(svc, /keyInsert && root\.lockRequested && \(root\.screenBlanked \|\| root\.softBlanked\)/);
+});

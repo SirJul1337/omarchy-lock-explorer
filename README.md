@@ -485,23 +485,27 @@ entry in `~/.config/omarchy/shell.json`:
 ```
 
 This defaults off. While an `HDMI-A-*` screen is present, the blank timer turns off
-only the keyboard backlight; all displays stay powered and the lock remains active.
+the keyboard backlight, pauses video/animations, and fades the lock surface to a
+pure-black soft-blanking curtain while keeping all displays powered so the HDMI link
+stays alive. Any key, click, scroll, or pointer move lifts the curtain immediately.
 When HDMI is removed, the normal blank delay starts again. **Never** still keeps
-displays on regardless of connectors. Set the HDMI option to `false` or remove it
+displays lit regardless of connectors. Set the HDMI option to `false` or remove it
 to disable the workaround. `omarchy-shell lock status` reports the effective policy
-as `displayBlankingSuppressed`.
+as `displayBlankingSuppressed` and the curtain state as `softBlanked`.
 
-This uses more monitor power. It avoids a display-sleep trigger; it does not fix
+This uses more monitor power than DPMS off (though OLED pixels turn off under the
+pure-black curtain). It avoids a display-sleep trigger; it does not fix
 driver hotplug faults or prevent explicit system suspend. The setting follows
 Hyprland's visible HDMI screen names, not USB dock presence.
 
 Some monitors disconnect when they go to sleep, and with no output left the shell can
 crash while the screen is locked. The lock always comes back after a crash like that. If
-the shell went down with the display off, it keeps the displays on for the rest of the
-login instead of blanking again, so it happens at most once. The shell log then shows
-`blank-crashed: keeping displays on for this login`, and `displayBlankingSuppressed`
-reads `true`. Logging out or rebooting resets it. On a monitor that does this every
-time, pick **Never**.
+the shell went down with the display off, it suppresses hardware DPMS blanking for the
+rest of the login and falls back to the pure-black soft-blanking curtain instead, so it
+happens at most once. The shell log then shows `blank-crashed: keeping displays on for
+this login`, and `displayBlankingSuppressed` reads `true`. Logging out or rebooting
+resets it. On a monitor that does this every time, pick **Never** to keep the lock
+visible, or let the soft-blanking curtain darken the screen safely.
 
 With no avatar set, the first of `~/.config/omarchy/lock-avatar.{png,jpg,jpeg,webp}`, `~/.face`,
 `~/.face.icon` and `/var/lib/AccountsService/icons/$USER` is used, so an existing profile picture

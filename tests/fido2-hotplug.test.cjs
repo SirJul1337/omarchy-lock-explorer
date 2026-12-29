@@ -42,7 +42,7 @@ const FUNCTIONS = {
 function context(extra = {}) {
   const c = {
     fido2Authenticating: true, fido2NeedsPin: false, enteredPassword: '',
-    fido2RoundStarted: Date.now() - 100, lockRequested: true, screenBlanked: false,
+    fido2RoundStarted: Date.now() - 100, lockRequested: true, screenBlanked: false, softBlanked: false,
     fido2PinSubmitted: false, fido2Cue: '', fido2TokenPresent: true,
     fido2Installed: true, fido2FailurePending: false, fido2TouchMisses: 0,
     failedAttempts: 0, fido2PinAttempts: 0, fido2PinAttemptLimit: 3,
@@ -61,7 +61,7 @@ function context(extra = {}) {
       c.authModeSettled = true
     },
     settleAuthMode() {}, finishUnlock() { c.unlocked = true }, logEvent() {},
-    runWake() { c.wakes++; c.screenBlanked = false }, beginLock() {},
+    runWake() { c.wakes++; c.screenBlanked = false; c.softBlanked = false }, beginLock() {},
     refreshFido2Status() { c.probes++ },
     ...extra,
   };

@@ -51,7 +51,7 @@ function locker() {
       return cache.get(name);
     } });
   }
-  for (const name of ['refreshLockState', 'releaseLock']) {
+  for (const name of ['refreshLockState', 'releaseLock', 'currentlyLocked']) {
     c[name] = vm.runInContext('(function() {' + bodyAfter('function ' + name + '(') + '})', c);
   }
   c.secureChanged = () => vm.runInContext(bodyAfter('onSecureStateChanged:'), c);
@@ -124,6 +124,35 @@ test('a release nobody authenticated for leaves the session locked', () => {
   c.releaseLock();
   assert.equal(c.sessionLock.locked, false);
   assert.equal(c.unlockAuthorized, false);
+});
+
+// Omarchy's AuthServiceStore refuses every polkit prompt unless the lock
+// service answers currentlyLocked() (omacom/omarchy#19052).
+test('currentlyLocked() answers for the whole lock cycle', () => {
+  const c = locker();
+  assert.equal(c.currentlyLocked(), false);
+  acquire(c);
+  assert.equal(c.currentlyLocked(), true);
+  c.lockRequested = false;
+  c.unlockAuthorized = true;
+  c.sessionLock.secure = false;
+  c.releaseLock();
+  assert.equal(c.currentlyLocked(), false);
+});
+
+test('currentlyLocked() reads the native state, not the cached binding', () => {
+  const c = locker();
+  acquire(c);
+  c.lockRequested = false;
+  assert.equal(c.locked, true);
+  // The binding stays stale until refreshLockState(); a prompt right after
+  // unlock must not be refused on that.
+  c.sessionLock.secure = false;
+  c.sessionLock.locked = false;
+  assert.equal(c.locked, true);
+  assert.equal(c.currentlyLocked(), false);
+  c.refreshLockState();
+  assert.equal(c.locked, false);
 });
 
 test('the lock surface takes unlockFinished from a design only during a clip unlock', () => {

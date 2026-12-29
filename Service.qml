@@ -3280,6 +3280,12 @@ echo "$out"
     return lockRequested || sessionLock.locked || sessionLock.secure
   }
 
+  // Omarchy's AuthServiceStore needs this from a lock service, and cancels
+  // every polkit prompt without it (omacom/omarchy#19052). Same as omarchy.lock.
+  function currentlyLocked() {
+    return lockRequested || sessionLock.locked || sessionLock.secure
+  }
+
   function refreshLockState() {
     lockStateRevision += 1
   }

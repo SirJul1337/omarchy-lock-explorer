@@ -1,8 +1,9 @@
 // Security key presence while locked: wake and retry recheck it, the hotplug
 // watcher runs for the whole lock, a failed round without a PIN waits for udev
-// before asking the probe, and a key plugged back in is offered to an empty
-// field. The functions are lifted out of Service.qml and run against a stub
-// root, the same way the other suites read the real source.
+// before asking the probe, a key plugged back in is offered to an empty field,
+// and an insert reaches the probe through the settle timer whichever way the
+// screen went dark. The functions are lifted out of Service.qml and run against
+// a stub root, the same way the other suites read the real source.
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
@@ -42,7 +43,7 @@ const FUNCTIONS = {
 function context(extra = {}) {
   const c = {
     fido2Authenticating: true, fido2NeedsPin: false, enteredPassword: '',
-    fido2RoundStarted: Date.now() - 100, lockRequested: true, screenBlanked: false,
+    fido2RoundStarted: Date.now() - 100, lockRequested: true, screenBlanked: false, softBlanked: false,
     fido2PinSubmitted: false, fido2Cue: '', fido2TokenPresent: true,
     fido2Installed: true, fido2FailurePending: false, fido2TouchMisses: 0,
     failedAttempts: 0, fido2PinAttempts: 0, fido2PinAttemptLimit: 3,
@@ -61,7 +62,7 @@ function context(extra = {}) {
       c.authModeSettled = true
     },
     settleAuthMode() {}, finishUnlock() { c.unlocked = true }, logEvent() {},
-    runWake() { c.wakes++; c.screenBlanked = false }, beginLock() {},
+    runWake() { c.wakes++; c.screenBlanked = false; c.softBlanked = false }, beginLock() {},
     refreshFido2Status() { c.probes++ },
     ...extra,
   };
@@ -233,6 +234,71 @@ test('wake-on-insert ignores other HID devices while the key is already in', () 
   const d = context({ fido2Authenticating: false, screenBlanked: true, wakeOnKeyInsert: true, keyInsertProbe: true, fido2TokenPresent: false });
   probeAnswers(d, true);
   assert.equal(d.wakes, 1);
+});
+
+// The wake-on-insert chain, from the udev line to the probe. The tests above
+// all start at the probe's answer, so the step that gets there is covered here:
+// the screen can be dark either with the panel switched off (screenBlanked) or
+// behind the soft-blanking curtain (softBlanked), and an insert has to reach
+// the probe in both cases.
+const insertSettleBody = bodyAfter('onTriggered:', source.indexOf('id: keyInsertSettle'));
+const hotplugReadBody = bodyAfter('onRead:', source.indexOf('id: fido2HotplugWatch'));
+const ADD_LINE = 'UDEV  [123.4] add      /devices/pci0000:00/0000:00:14.0/usb1/1-2/hidraw/hidraw0 (hidraw)';
+
+function insertChain(state = {}) {
+  const c = {
+    lockRequested: true, wakeOnKeyInsert: true, screenBlanked: false, softBlanked: false,
+    keyInsertProbe: false, settles: 0, hotplugSettles: 0, probes: 0,
+    ...state,
+  };
+  c.root = c;
+  c.keyInsertSettle = { restart() { c.settles++ } };
+  c.fido2HotplugSettle = { restart() { c.hotplugSettles++ } };
+  c.refreshFido2Status = function() { c.probes++ };
+  vm.createContext(c);
+  return c;
+}
+
+function udevLine(c, line) {
+  vm.runInContext('(function(line){' + hotplugReadBody + '})(' + JSON.stringify(line) + ')', c);
+}
+
+function insertSettleFires(c) {
+  vm.runInContext('(function(){' + insertSettleBody + '})()', c);
+}
+
+test('an insert on a dark screen routes to the settle timer, a lit one to the plain probe', () => {
+  for (const dark of [{ screenBlanked: true }, { softBlanked: true }]) {
+    const c = insertChain(dark);
+    udevLine(c, ADD_LINE);
+    assert.equal(c.settles, 1);
+    assert.equal(c.hotplugSettles, 0);
+  }
+  const lit = insertChain();
+  udevLine(lit, ADD_LINE);
+  assert.equal(lit.settles, 0);
+  assert.equal(lit.hotplugSettles, 1);
+});
+
+test('the insert settle probes behind the curtain, not only on a blanked panel', () => {
+  for (const dark of [{ screenBlanked: true }, { softBlanked: true }]) {
+    const c = insertChain(dark);
+    insertSettleFires(c);
+    assert.equal(c.keyInsertProbe, true);
+    assert.equal(c.probes, 1);
+  }
+});
+
+test('the insert settle stays quiet on a lit screen and once unlocked', () => {
+  const lit = insertChain();
+  insertSettleFires(lit);
+  assert.equal(lit.keyInsertProbe, false);
+  assert.equal(lit.probes, 0);
+
+  const unlocked = insertChain({ lockRequested: false, softBlanked: true });
+  insertSettleFires(unlocked);
+  assert.equal(unlocked.keyInsertProbe, false);
+  assert.equal(unlocked.probes, 0);
 });
 
 test('a flapping device cannot keep every probe answer discarded', () => {

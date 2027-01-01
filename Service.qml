@@ -3330,13 +3330,9 @@ echo "$out"
     if (!lockRequested || sessionLock.locked) return
     if (sessionLockStabilizeTimer.running) return
 
-    if (!hasRealScreen()) {
-      if (!pendingSessionLock || lastEvent !== "lock-pending: no-real-screen") logEvent("lock-pending: no-real-screen")
-      pendingSessionLock = true
-      if (!pendingSessionLockTimer.running) pendingSessionLockTimer.start()
-      return
-    }
-
+    // No wait for a real screen: a laptop with no usable output would suspend
+    // unlocked. Stock dropped that wait too (omacom/omarchy#24420); the
+    // settle timer above is the only delay.
     pendingSessionLock = false
     pendingSessionLockTimer.stop()
     sessionLock.locked = true
@@ -3562,6 +3558,11 @@ echo "$out"
     if (!root.locked && !lockRequested) return
     if (unlocking || clipUnlocking) return
     unlockAuthorized = true
+    // An authenticated unlock settles startup discovery, as stock finishUnlock
+    // does: the lock is plainly not stranded, even if the startup check ran
+    // out of retries. Omarchy's polkit gate waits on both.
+    strandedLock = false
+    strandedLockResolved = true
 
     var away = awayReport ? awayFailures(Date.now()) : []
     pendingAwayReport = away.length > 0 ? away : null
@@ -4970,19 +4971,21 @@ echo "$out"
       "(( age <= 2 )) && exit 3; exit 0",
       "bash", root.lockClaimPath, root.instanceToken], { deadline: 10 })
     onExited: function(exitCode) {
-      // No output to read the lock off yet.
-      if (exitCode === 2) return
-
       if (exitCode === 3) {
         if (root.lastEvent !== "lock-held-elsewhere: waiting") root.logEvent("lock-held-elsewhere: waiting")
         strandedDeferTimer.restart()
         return
       }
 
-      root.strandedLockResolved = true
+      // Only 0 and 1 are answers. Anything else (2: no output to read yet,
+      // or a timeout) is undetermined, as stock treats it: the retry timer asks again.
+      if (exitCode !== 0 && exitCode !== 1) return
 
       // A lock taken while this was in flight is this shell's own.
+      // Published before Resolved, as stock does, so a stranded session never
+      // looks unlocked for a moment.
       root.strandedLock = exitCode === 0 && !root.locked && !root.lockRequested
+      root.strandedLockResolved = true
       root.recoverStrandedLock()
     }
   }
